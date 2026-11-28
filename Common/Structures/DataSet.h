@@ -6,6 +6,12 @@
 #include <vector>
 
 namespace GViS::IO {
+
+/*
+ * ParticleData - контейнер для данных представленных в виде частиц
+ * может хранить как AOS так и SAO данные
+ * может хранить 2D и 3D данные
+ */
 class ParticleData {
   public:
     /**
