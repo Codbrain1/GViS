@@ -641,7 +641,7 @@ void LayerExplorerWidget::handleShowCustomContexMenuForTreeViewElement(const QPo
 void LayerExplorerWidget::showCustomContextMenuForExperimentInternal(QMenu* menu, const QModelIndex& index) {
     QUuid    experimentId           = index.data(Models::DataTreeModel::CustomRoles::IdRole).toUuid();
     QAction* deleteAction           = menu->addAction(tr("Удалить эксперимент"));
-    QAction* setPhysicalScaleAction = menu->addAction("Задать перевод в размерные величины");
+    QAction* setPhysicalScaleAction = menu->addAction(tr("Задать перевод в размерные величины"));
 
     connect(deleteAction, &QAction::triggered, this, [this, experimentId]() {
         emit removalObjectRequested(experimentId);

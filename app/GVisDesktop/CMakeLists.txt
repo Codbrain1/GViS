@@ -1,14 +1,3 @@
-# 1. Настройка переводов
-#------------------------------------------
-set(TS_FILES
-    ${PROJECT_SOURCE_DIR}/app/translates/GViS_ru.ts
-)
-#добавление файлов перевода
-qt6_add_translations(
-    GViS
-    TS_FILES ${TS_FILES}
-RESOURCE_PREFIX "/i18n"
-)
 
 #создание исполнимого qt файла
 qt_add_executable(GViS
@@ -18,6 +7,18 @@ qt_add_executable(GViS
     ${PROJECT_SOURCE_DIR}/app/resources/styles.qrc
     ${PROJECT_SOURCE_DIR}/app/resources/shaders.qrc
     ${QM_FILES}
+)
+# Настройка переводов
+#------------------------------------------
+set(TS_FILES
+    ${PROJECT_SOURCE_DIR}/app/translates/GVis_ru.ts
+    ${PROJECT_SOURCE_DIR}/app/translates/GVis_en.ts
+)
+#добавление файлов перевода
+qt6_add_translations(
+    GViS
+    TS_FILES ${TS_FILES}
+RESOURCE_PREFIX "/i18n"
 )
 
 target_link_libraries(GViS PRIVATE

@@ -51,14 +51,15 @@ public:
     // Внутри SPHPointsLayerSettings
     QString propertyDisplayName(const QString& propName) const override {
         static const QMap<QString, QString> sphNames = {
-            {"smoothingRadius", "Радиус сглаживания"},
-            {"autoSmoothingRadius", "Авто-радиус сглаживания"},
-            // {"kernelType", "Тип SPH-ядра"},
-            {"accumResolutionScale", "Масштаб разрешения FBO"},
-            {"densityGamma", "Гамма-коррекция плотности"}};
+            {"smoothingRadius", "Smoothing radius"},
+            {"autoSmoothingRadius", "Automatic smoothing radius"},
+            // {"kernelType", "SPH kernel type"},
+            {"accumResolutionScale", "Accumulation resolution scale"},
+            {"densityGamma", "Density gamma correction"}};
 
         if (sphNames.contains(propName)) {
-            return sphNames.value(propName);
+            return QCoreApplication::translate("LayerSettings",
+                                                sphNames.value(propName).toUtf8().constData());
         }
         // Если это базовое свойство (например, opacity), отдаем базовому классу
         return LayerSettings::propertyDisplayName(propName);

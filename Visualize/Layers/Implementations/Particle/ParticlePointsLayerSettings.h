@@ -40,13 +40,14 @@ public:
     // Внутри ParticlePointsLayerSettings
     QString propertyDisplayName(const QString& propName) const override {
         static const QMap<QString, QString> particleNames = {
-            {"pointSizePx", "Размер точки (px)"},
-            {"sizeByField", "Масштаб от поля"},
-            {"minPointSizePx", "Мин. размер точки"},
-            {"maxPointSizePx", "Макс. размер точки"},
-            {"shadeAsSphere", "Сферическое затенение"}};
+            {"pointSizePx", "Point size (px)"},
+            {"autoSizePoint", "Scale by field"},
+            {"minPointSizePx", "Minimum point size"},
+            {"maxPointSizePx", "Maximum point size"},
+            {"shadeAsSphere", "Spherical shading"}};
         if (particleNames.contains(propName))
-            return particleNames.value(propName);
+            return QCoreApplication::translate("LayerSettings",
+                                                particleNames.value(propName).toUtf8().constData());
         return LayerSettings::propertyDisplayName(propName);
     }
 

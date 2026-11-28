@@ -38,6 +38,19 @@ public:
     QColor lineColor() const { return m_lineColor; }
     void setLineColor(const QColor& c) { if (m_lineColor != c) { m_lineColor = c; emit changed(); } }
 
+    QString propertyDisplayName(const QString& propName) const override {
+        static const QMap<QString, QString> binningNames = {
+            {"lineWidth", "Line width"},
+            {"cellSize", "Cell size"},
+            {"maxDistance", "Maximum distance"},
+            {"fadeByLength", "Fade by length"},
+            {"lineColor", "Line color"}};
+        if (binningNames.contains(propName))
+            return QCoreApplication::translate("LayerSettings",
+                                                binningNames.value(propName).toUtf8().constData());
+        return LayerSettings::propertyDisplayName(propName);
+    }
+
     // clang-format on
 
   private:

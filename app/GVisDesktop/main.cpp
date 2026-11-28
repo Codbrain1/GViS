@@ -56,7 +56,7 @@ int main(int argc, char* argv[]) {
 
     for (const QString& locale : uiLanguages) {
         QLocale loc(locale);
-        if (translator.load(loc, "GViS", "_", ":/i18n")) {
+        if (translator.load(loc, "GVis", "_", ":/i18n")) {
             app.installTranslator(&translator);
             qCInfo(LogSystem) << "Lainguage loaded:" << loc.name();
             isTanslatesLoaded = true;

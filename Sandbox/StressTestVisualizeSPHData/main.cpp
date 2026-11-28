@@ -15,6 +15,8 @@
 #include <QOpenGLContext>
 #include <QOpenGLFunctions>
 #include <QSurfaceFormat>
+#include <QProcess>
+#include <QRegularExpression>
 #include <QTextStream>
 #include <vtkPolyData.h>
 #include <vtkSmartPointer.h>
@@ -24,11 +26,111 @@
 
 namespace {
 
+struct TemperatureSample {
+    double cpuC = -1.0;
+    double gpuC = -1.0;
+};
+
 struct FrameStatistics {
     double averageMs = 0.0;
     double minimumMs = 0.0;
     double maximumMs = 0.0;
 };
+
+TemperatureSample readTemperatures() {
+    TemperatureSample sample;
+
+#ifdef Q_OS_WIN
+    QProcess nvidiaSmi;
+    nvidiaSmi.start("nvidia-smi",
+                    {"--query-gpu=temperature.gpu",
+                     "--format=csv,noheader,nounits"});
+    if (nvidiaSmi.waitForStarted(2000) &&
+        nvidiaSmi.waitForFinished(3000)) {
+        if (nvidiaSmi.exitStatus() == QProcess::NormalExit &&
+            nvidiaSmi.exitCode() == 0) {
+            const QStringList lines =
+                QString::fromLocal8Bit(nvidiaSmi.readAllStandardOutput()).split('\n');
+            for (const QString& line : lines) {
+                bool ok = false;
+                const double temperature = line.trimmed().toDouble(&ok);
+                if (ok)
+                    sample.gpuC = sample.gpuC < 0.0
+                                      ? temperature
+                                      : std::max(sample.gpuC, temperature);
+            }
+        }
+    } else {
+        nvidiaSmi.kill();
+    }
+
+    QProcess powershell;
+    powershell.start(
+        "powershell.exe",
+        {"-NoProfile",
+         "-NonInteractive",
+         "-Command",
+         "$lhmNamespaces = 'root/LHM','root/LibreHardwareMonitor','root/OpenHardwareMonitor'; "
+         "$cpuValues = @(); $gpuValues = @(); "
+         "foreach ($ns in $lhmNamespaces) { "
+         "  $sensors = Get-CimInstance -Namespace $ns -ClassName Sensor -ErrorAction SilentlyContinue | "
+         "    Where-Object { $_.SensorType -eq 'Temperature' }; "
+         "  foreach ($s in $sensors) { "
+         "    if (($s.Name -match 'CPU|Core|Package') -or ($s.Parent -match 'cpu')) { $cpuValues += [double]$s.Value } "
+         "    if (($s.Name -match 'GPU') -or ($s.Parent -match 'gpu')) { $gpuValues += [double]$s.Value } "
+         "  } "
+         "} "
+         "if ($cpuValues.Count -gt 0) { "
+         "  $cpuMax = ($cpuValues | Measure-Object -Maximum).Maximum; "
+         "  Write-Output ('LHMCPU=' + $cpuMax.ToString([CultureInfo]::InvariantCulture)); "
+         "} "
+         "if ($gpuValues.Count -gt 0) { "
+         "  $gpuMax = ($gpuValues | Measure-Object -Maximum).Maximum; "
+         "  Write-Output ('LHMGPU=' + $gpuMax.ToString([CultureInfo]::InvariantCulture)); "
+         "} "
+         "$thermalValues = Get-CimInstance -Namespace root/wmi -ClassName "
+         "MSAcpi_ThermalZoneInformation -ErrorAction SilentlyContinue "
+         "| ForEach-Object { $_.CurrentTemperature }; "
+         "if ($thermalValues) { "
+         "  $thermalMax = ($thermalValues | Measure-Object -Maximum).Maximum; "
+         "  Write-Output ('ACPITEMP=' + ($thermalMax / 10 - 273.15).ToString([CultureInfo]::InvariantCulture)); "
+         "}"});
+    if (powershell.waitForStarted(2000) &&
+        powershell.waitForFinished(5000)) {
+        if (powershell.exitStatus() == QProcess::NormalExit &&
+            powershell.exitCode() == 0) {
+            const QStringList lines =
+                QString::fromLocal8Bit(powershell.readAllStandardOutput()).split('\n');
+            for (const QString& line : lines) {
+                bool ok = false;
+                const QString trimmed = line.trimmed();
+                if (trimmed.startsWith("LHMCPU=", Qt::CaseInsensitive) ||
+                    trimmed.startsWith("ACPITEMP=", Qt::CaseInsensitive)) {
+                    const double temperatureC =
+                        trimmed.section('=', 1, 1).trimmed().toDouble(&ok);
+                    if (ok) {
+                        sample.cpuC = sample.cpuC < 0.0
+                                          ? temperatureC
+                                          : std::max(sample.cpuC, temperatureC);
+                    }
+                } else if (trimmed.startsWith("LHMGPU=", Qt::CaseInsensitive)) {
+                    const double temperatureC =
+                        trimmed.section('=', 1, 1).trimmed().toDouble(&ok);
+                    if (ok) {
+                        sample.gpuC = sample.gpuC < 0.0
+                                          ? temperatureC
+                                          : std::max(sample.gpuC, temperatureC);
+                    }
+                }
+            }
+        }
+    } else {
+        powershell.kill();
+    }
+#endif
+
+    return sample;
+}
 
 bool renderAndWait(GViS::Visualize::Views::View3D::GLViewport& viewport) {
     viewport.repaint();
@@ -86,10 +188,21 @@ int main(int argc, char* argv[]) {
                                     "60");
     QCommandLineOption widthOption("width", "Render width in pixels.", "pixels", "1920");
     QCommandLineOption heightOption("height", "Render height in pixels.", "pixels", "1080");
+    QCommandLineOption minParticlesOption({"min-particles", "particles-from", "from-particles"},
+                                          "Benchmark only files with at least this many particles.",
+                                          "count");
+    QCommandLineOption maxParticlesOption({"max-particles", "particles-to", "to-particles"},
+                                          "Benchmark only files with at most this many particles.",
+                                          "count");
+    QCommandLineOption noTemperaturesOption("no-temperatures",
+                                            "Do not query CPU and GPU temperatures.");
     parser.addOption(warmupOption);
     parser.addOption(framesOption);
     parser.addOption(widthOption);
     parser.addOption(heightOption);
+    parser.addOption(minParticlesOption);
+    parser.addOption(maxParticlesOption);
+    parser.addOption(noTemperaturesOption);
     parser.process(app);
 
     const QStringList positionalArguments = parser.positionalArguments();
@@ -116,6 +229,26 @@ int main(int argc, char* argv[]) {
     const int renderHeight = parser.value(heightOption).toInt(&ok);
     if (!ok || renderHeight < 1) {
         qCritical("--height must be a positive integer");
+        return 1;
+    }
+    qlonglong minParticles = 1;
+    if (parser.isSet(minParticlesOption)) {
+        minParticles = parser.value(minParticlesOption).toLongLong(&ok);
+        if (!ok || minParticles < 1) {
+            qCritical("--min-particles must be a positive integer");
+            return 1;
+        }
+    }
+    qlonglong maxParticles = -1;
+    if (parser.isSet(maxParticlesOption)) {
+        maxParticles = parser.value(maxParticlesOption).toLongLong(&ok);
+        if (!ok || maxParticles < 1) {
+            qCritical("--max-particles must be a positive integer");
+            return 1;
+        }
+    }
+    if (maxParticles >= 0 && maxParticles < minParticles) {
+        qCritical("--max-particles must be greater than or equal to --min-particles");
         return 1;
     }
 
@@ -161,9 +294,16 @@ int main(int argc, char* argv[]) {
     reader->setPolicy(GViS::IO::FilePolicy::ForceStandart);
 
     QTextStream output(stdout);
-    output << "Benchmarking " << files.size() << " file(s) at " << renderWidth << 'x'
-           << renderHeight << ", " << measuredFrames << " resident frame(s), " << warmupFrames
-           << " warm-up frame(s).\n";
+    output << "Benchmarking " << files.size() << " file(s)";
+    if (parser.isSet(minParticlesOption) || parser.isSet(maxParticlesOption)) {
+        output << " with particle count";
+        if (parser.isSet(minParticlesOption))
+            output << " >= " << minParticles;
+        if (parser.isSet(maxParticlesOption))
+            output << " <= " << maxParticles;
+    }
+    output << " at " << renderWidth << 'x' << renderHeight << ", " << measuredFrames
+           << " resident frame(s), " << warmupFrames << " warm-up frame(s).\n";
     output << "First frame includes GL initialization, CPU-to-GPU upload, and rendering.\n";
     output << "Resident frames exclude file reading and GPU upload. Timings wait for GPU "
               "completion.\n\n";
@@ -179,7 +319,17 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    const bool queryTemperatures = !parser.isSet(noTemperaturesOption);
+    if (queryTemperatures) {
+        output << "CPU and GPU temperatures are sampled at the start and end of each "
+                  "benchmark.\n";
+        output << "Unavailable temperatures are shown as n/a.\n\n";
+    }
+
     for (const QFileInfo& file : files) {
+        const TemperatureSample startTemperatures =
+            queryTemperatures ? readTemperatures() : TemperatureSample{};
+
         QElapsedTimer readTimer;
         readTimer.start();
         auto         readResult = reader->read(file.absoluteFilePath(), schemeIt->second);
@@ -193,6 +343,11 @@ int main(int argc, char* argv[]) {
         if (!polyData || !polyData->GetPoints() ||
             polyData->GetPoints()->GetNumberOfPoints() == 0) {
             output << file.fileName() << ": no particle positions\n";
+            continue;
+        }
+        const qlonglong particleCount = polyData->GetPoints()->GetNumberOfPoints();
+        if (particleCount < minParticles ||
+            (maxParticles >= 0 && particleCount > maxParticles)) {
             continue;
         }
 
@@ -238,18 +393,42 @@ int main(int argc, char* argv[]) {
         }
 
         const FrameStatistics resident = measureResidentFrames(*viewport, measuredFrames);
+        const TemperatureSample endTemperatures =
+            queryTemperatures ? readTemperatures() : TemperatureSample{};
         view3d->detachRenderLayer(layerId);
         renderLayer.reset();
         QCoreApplication::processEvents();
 
         output.setRealNumberNotation(QTextStream::FixedNotation);
         output.setRealNumberPrecision(3);
-        output << file.fileName() << " | particles=" << polyData->GetPoints()->GetNumberOfPoints()
+        output << file.fileName() << " | particles=" << particleCount
                << " | read=" << readMs << " ms"
                << " | first-frame=" << firstFrameMs << " ms"
                << " | resident=" << resident.averageMs << " ms (" << (1'000.0 / resident.averageMs)
                << " FPS, min=" << resident.minimumMs << " ms, max=" << resident.maximumMs
-               << " ms)\n";
+               << " ms)";
+        if (queryTemperatures) {
+            output << " | CPU=";
+            if (startTemperatures.cpuC >= 0.0)
+                output << startTemperatures.cpuC << " -> ";
+            else
+                output << "n/a";
+            if (endTemperatures.cpuC >= 0.0)
+                output << endTemperatures.cpuC << " C";
+            else if (startTemperatures.cpuC >= 0.0)
+                output << "n/a";
+
+            output << " | GPU=";
+            if (startTemperatures.gpuC >= 0.0)
+                output << startTemperatures.gpuC << " -> ";
+            else
+                output << "n/a";
+            if (endTemperatures.gpuC >= 0.0)
+                output << endTemperatures.gpuC << " C";
+            else if (startTemperatures.gpuC >= 0.0)
+                output << "n/a";
+        }
+        output << '\n';
         output.flush();
     }
 

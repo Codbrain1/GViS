@@ -101,7 +101,7 @@ void TimeLineWidget::setTextTimeLabelTextInternal() {
     int    value     = ui->TimeSlider->value();
     double timestamp = m_app->videoController()->getSnapshotTimeByIndex(value - 1);
 
-    QString snapshotString = QString("Снимок: %1/%2 (T=%3 миллионов лет)")
+    QString snapshotString = QString(tr("Снимок: %1/%2 (T=%3 миллионов лет)"))
                                  .arg(value)
                                  .arg(ui->TimeSlider->maximum())
                                  .arg(timestamp);

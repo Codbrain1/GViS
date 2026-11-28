@@ -3,6 +3,7 @@
 #include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QLabel>
@@ -11,6 +12,7 @@
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QSpinBox>
+#include <qabstractspinbox.h>
 #include <qcustomplot.h>
 
 namespace GViS::UI {
@@ -111,9 +113,10 @@ void SettingsEditorWidget::createRowForProperty(const QMetaProperty& prop) {
 
         // Первично настраиваем ограничения из нашей структуры
         auto constraints = m_settings->propertyConstraints(propertyName);
+        sb->setAccelerated(true);
         sb->setRange(constraints.min, constraints.max);
         sb->setDecimals(constraints.decimals);
-        sb->setSingleStep(constraints.step);
+        sb->setSingleStep(QAbstractSpinBox::AdaptiveDecimalStepType);
 
         sb->setValue(value.toDouble());
         connect(sb, &QDoubleSpinBox::valueChanged, this, [this, prop](double val) {
@@ -124,6 +127,7 @@ void SettingsEditorWidget::createRowForProperty(const QMetaProperty& prop) {
     } else if (type == QMetaType::Int) {
         auto*      sb          = new QSpinBox(this);
         const auto constraints = m_settings->propertyConstraints(propertyName);
+        sb->setAccelerated(true);
         sb->setRange(static_cast<int>(constraints.min), static_cast<int>(constraints.max));
         sb->setSingleStep(static_cast<int>(constraints.step));
         sb->setValue(value.toInt());
@@ -145,7 +149,10 @@ void SettingsEditorWidget::createRowForProperty(const QMetaProperty& prop) {
         updateColorButton(btn, value.value<QColor>());
         connect(btn, &QPushButton::clicked, this, [this, btn, prop]() {
             QColor current = prop.read(m_settings).value<QColor>();
-            QColor chosen  = QColorDialog::getColor(current, this, "Выберите цвет");
+            QColor chosen =
+                QColorDialog::getColor(current,
+                                       this,
+                                       QCoreApplication::translate("SettingsEditorWidget", "Select color"));
             if (chosen.isValid()) {
                 if (m_settings)
                     prop.write(m_settings, chosen);

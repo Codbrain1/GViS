@@ -7,6 +7,7 @@
 #include <QUuid>
 #include <QVariantMap>
 #include "LayersExport.h"
+#include <QCoreApplication>
 #include <algorithm>
 #include <limits>
 
@@ -307,32 +308,33 @@ class LAYERS_EXPORT LayerSettings : public QObject {
 
     virtual QString propertyDisplayName(const QString& propName) const {
         static const QMap<QString, QString> baseNames = {
-            {"isVisible", "Видимость слоя"},
-            {"opacity", "Непрозрачность частиц"},
-            {"colorByField", "Окрашивать по полю"},
-            {"colorMapId", "Цветовая карта"},
-            {"useLogScale", "Логарифмическая шкала"},
-            {"rangeMin", "Мин. значение диапазона"},
-            {"rangeMax", "Макс. значение диапазона"},
-            {"baseRangeMin", "Глобальный минимум"},
-            {"baseRangeMax", "Глобальный максимум"},
-            {"autoRange", "Авто-диапазон"},
-            {"showOutRangeParticles", "Отображать частицы вне диапазона значений"},
-            {"show_all_particles", "Показать все частицы"},
-            {"particle_number_min", "Первый номер частицы"},
-            {"particle_number_max", "Последний номер частицы"},
-            {"zOrder", "Порядок отображения (Z)"},
-            {"blendMode", "Режим смешивания"}};
+            {"isVisible", "Layer visibility"},
+            {"opacity", "Particle opacity"},
+            {"colorByField", "Color by field"},
+            {"colorMapId", "Color map"},
+            {"useLogScale", "Logarithmic scale"},
+            {"rangeMin", "Minimum range value"},
+            {"rangeMax", "Maximum range value"},
+            {"baseRangeMin", "Global minimum"},
+            {"baseRangeMax", "Global maximum"},
+            {"autoRange", "Automatic range"},
+            {"showOutRangeParticles", "Show particles outside range"},
+            {"show_all_particles", "Show all particles"},
+            {"particle_number_min", "First particle number"},
+            {"particle_number_max", "Last particle number"},
+            {"zOrder", "Display order (Z)"},
+            {"blendMode", "Blending mode"}};
         //  {"pickable", "Доступен для выбора"}};
-        return baseNames.value(propName, propName); // Если не нашли, вернем английское имя
+        const QString name = baseNames.value(propName, propName);
+        return QCoreApplication::translate("LayerSettings", name.toUtf8().constData());
     }
 
     virtual QString enumValueDisplayName(const QString& propName, const QString& enumKey) const {
         if (propName == "blendMode") {
             if (enumKey == "Alpha")
-                return "Альфа-смешивание";
+                return QCoreApplication::translate("LayerSettings", "Alpha blending");
             if (enumKey == "Additive")
-                return "Аддитивное (Добавление)";
+                return QCoreApplication::translate("LayerSettings", "Additive blending");
         }
         return enumKey;
     }

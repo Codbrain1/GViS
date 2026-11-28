@@ -87,10 +87,10 @@ MainWindow::MainWindow(Core::AppCore* app, QWidget* parent)
     {
         using namespace GViS::Visualize::Views::View3D;
         cameraComboBox = new QComboBox(this);
-        cameraComboBox->addItem("Сверху", QVariant::fromValue(CameraViewType::XY_Top));
-        cameraComboBox->addItem("Спереди", QVariant::fromValue(CameraViewType::XZ_Front));
-        cameraComboBox->addItem("Справа", QVariant::fromValue(CameraViewType::YZ_Right));
-        cameraComboBox->addItem("Изометрия", QVariant::fromValue(CameraViewType::Iso));
+        cameraComboBox->addItem(tr("Сверху"), QVariant::fromValue(CameraViewType::XY_Top));
+        cameraComboBox->addItem(tr("Спереди"), QVariant::fromValue(CameraViewType::XZ_Front));
+        cameraComboBox->addItem(tr("Справа"), QVariant::fromValue(CameraViewType::YZ_Right));
+        cameraComboBox->addItem(tr("Изометрия"), QVariant::fromValue(CameraViewType::Iso));
         ui->mainToolBar->insertWidget(ui->action_bg_settings, cameraComboBox);
 
         // 4. Добавляем небольшой визуальный отступ (чтобы не слипалось с соседней кнопкой)
