@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Common/Enums/IOEnums.h"
+#include <QMap>
 #include <QObject>
 #include <QStringList>
 #include <QUuid>
@@ -26,7 +27,10 @@ class ImportFilesWorkflow final : public QObject {
                const QUuid&                targetExperimentId = {});
 
   signals:
-    void taskStarted(const QUuid& taskId, const QUuid& experimentId, int totalFiles);
+    void taskStarted(const QUuid&               taskId,
+                     const QUuid&               experimentId,
+                     int                        totalFiles,
+                     const QMap<QString, QUuid>& schemeIdsByPath);
 
   private:
     Core::DataManager*        m_dataManager;

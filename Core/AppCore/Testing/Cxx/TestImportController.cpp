@@ -129,6 +129,22 @@ class TestImportController : public QObject {
         QVERIFY(node->data != nullptr);
     }
 
+    void testPersistsV2_3SchemeIdForImportedGas() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString path = createGasV2_3Bin(directory.filePath("Gas_v2_3.bin"), 1.25);
+
+        m_controller->importFiles({path}, GViS::IO::ModelingProgrammVersion::V2_3);
+
+        QTRY_COMPARE(m_registry->nodeCount(), 1);
+        const GViS::IO::PresetKey key{GViS::Visualize::EntityType::Gas,
+                                      GViS::IO::FileFormat::BIN,
+                                      GViS::IO::ModelingProgrammVersion::V2_3};
+        const auto expectedSchemeId = m_fileSchemeRegistry->findPresetId(key);
+        QVERIFY(expectedSchemeId.has_value());
+        QCOMPARE(m_registry->getAllNodes().front()->scheme, *expectedSchemeId);
+    }
+
     void testImportsPhysicalUnitsWhenLoadingExperimentDirectory() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
@@ -240,6 +256,20 @@ class TestImportController : public QObject {
         stream.setByteOrder(QDataStream::LittleEndian);
         stream << qint32(1) << timestamp;
         for (int index = 0; index < 9; ++index)
+            stream << double(index);
+        stream << qint32(0);
+        return path;
+    }
+
+    static QString createGasV2_3Bin(const QString& path, double timestamp) {
+        QFile file(path);
+        if (!file.open(QIODevice::WriteOnly))
+            return {};
+
+        QDataStream stream(&file);
+        stream.setByteOrder(QDataStream::LittleEndian);
+        stream << qint32(1) << timestamp;
+        for (int index = 0; index < 10; ++index)
             stream << double(index);
         stream << qint32(0);
         return path;

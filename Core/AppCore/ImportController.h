@@ -88,7 +88,8 @@ class ImportController : public QObject {
 
   private:
     struct TaskInfo {
-        int totalFiles = 1;
+        int                 totalFiles = 1;
+        QMap<QString, QUuid> schemeIdsByPath;
     };
 
     Core::DataManager* m_dataManager;

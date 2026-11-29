@@ -51,8 +51,11 @@ void ImportController::initialize() {
     connect(m_importFilesWorkflow.get(),
             &ImportFilesWorkflow::taskStarted,
             this,
-            [this](const QUuid& taskId, const QUuid& experimentId, int totalFiles) {
-                m_activeTasks[taskId].totalFiles = totalFiles;
+            [this](const QUuid&               taskId,
+                   const QUuid&               experimentId,
+                   int                        totalFiles,
+                   const QMap<QString, QUuid>& schemeIdsByPath) {
+                m_activeTasks[taskId] = TaskInfo{totalFiles, schemeIdsByPath};
                 if (!experimentId.isNull())
                     m_taskToExperiment.insert(taskId, experimentId);
             });
@@ -186,7 +189,6 @@ void ImportController::handleFileReady(const QUuid&         taskId,
         // node->masterSettings = restoredState.settings.clone();
         node->path   = restoredState.path;
         node->format = restoredState.format;
-        // node->scheme = restoredState.scheme;
         node->type = restoredState.type;
     } else {
         // Обычный новый импорт с диска
@@ -194,7 +196,7 @@ void ImportController::handleFileReady(const QUuid&         taskId,
         node->format = result.format;
         node->label  = fileName;
         node->type   = type;
-        // node->scheme           = result.scheme;
+        node->scheme = m_activeTasks.value(taskId).schemeIdsByPath.value(result.path);
         node->stats.pointCount = result.pointCount; // Записываем размер из прочитанного заголовка
 
         emit markSessionDirty();

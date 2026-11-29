@@ -24,6 +24,7 @@ void ImportFilesWorkflow::start(const QStringList&          paths,
         return;
 
     QList<IO::BatchTask> tasks;
+    QMap<QString, QUuid> schemeIdsByPath;
     for (const auto& path : paths) {
         const auto    fileInfo = QFileInfo(path);
         IO::PresetKey key;
@@ -34,8 +35,10 @@ void ImportFilesWorkflow::start(const QStringList&          paths,
         if (!schemeId.has_value())
             continue;
         const auto scheme = m_fileSchemeRegistry->getReadScheme(*schemeId);
-        if (scheme.has_value())
+        if (scheme.has_value()) {
             tasks.append({path, *scheme});
+            schemeIdsByPath.insert(path, *schemeId);
+        }
     }
 
     if (tasks.isEmpty())
@@ -45,7 +48,7 @@ void ImportFilesWorkflow::start(const QStringList&          paths,
         tasks.size() == 1 ? m_dataManager->importDataAsync(tasks.first().path, tasks.first().scheme)
                           : m_dataManager->importBatchDataAsync(tasks);
     if (!taskId.isNull())
-        emit taskStarted(taskId, targetExperimentId, tasks.size());
+        emit taskStarted(taskId, targetExperimentId, tasks.size(), schemeIdsByPath);
 }
 
 } // namespace GViS::Core::Controllers

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Common/Enums/IOEnums.h"
+#include <QMap>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -29,7 +30,10 @@ class ImportExperimentWorkflow final : public QObject {
                IO::ModelingProgrammVersion version);
 
   signals:
-    void taskStarted(const QUuid& taskId, const QUuid& experimentId, int totalFiles);
+    void taskStarted(const QUuid&               taskId,
+                     const QUuid&               experimentId,
+                     int                        totalFiles,
+                     const QMap<QString, QUuid>& schemeIdsByPath);
 
   private:
     ImportFilesWorkflow*  m_filesWorkflow;
