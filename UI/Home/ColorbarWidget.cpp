@@ -159,18 +159,28 @@ void ColorBarWidget::handleUpdateValues() {
         return;
 
     QString colorByfield = m_settings->colorByField();
-    QString dimension;
+    QString name         = "";
+    QString dimension    = "";
+
     if (colorByfield == "Mass") {
-        dimension = "Msun/pc^2";
+        name      = "Surface Density ";
+        dimension = "(Msun/pc^2)";
     } else if (colorByfield == "Density") {
-        dimension = "Msun/pc^3";
+        name      = "Density";
+        dimension = "";
     } else if (colorByfield == "Energy") {
+        name      = "Temperature";
         dimension = m_settings->hasPhysicalGamma() ? "K" : QString();
     } else if (colorByfield == "Velocity") {
+        name      = "Velocity";
         dimension = "km/s";
     }
 
-    m_colorScale->axis()->setLabel(colorByfield + "(" + dimension + ")");
+    QString palete_label = name;
+    if (!dimension.isEmpty()) {
+        palete_label += "(" + dimension + ")";
+    }
+    m_colorScale->axis()->setLabel(palete_label);
 
     QCPRange range;
     double   rawMin = 0;

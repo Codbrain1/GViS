@@ -14,6 +14,7 @@
 #include <QLoggingCategory>
 #include <QOpenGLContext>
 #include <QOpenGLFunctions>
+#include <QOffscreenSurface>
 #include <QSurfaceFormat>
 #include <QProcess>
 #include <QRegularExpression>
@@ -36,6 +37,41 @@ struct FrameStatistics {
     double minimumMs = 0.0;
     double maximumMs = 0.0;
 };
+
+bool supportsRequiredOpenGL(QString* error) {
+    QSurfaceFormat requestedFormat;
+    requestedFormat.setVersion(3, 3);
+    requestedFormat.setProfile(QSurfaceFormat::CoreProfile);
+
+    QOffscreenSurface surface;
+    surface.setFormat(requestedFormat);
+    surface.create();
+    if (!surface.isValid()) {
+        *error = "Unable to create an offscreen surface for the OpenGL capability check.";
+        return false;
+    }
+
+    QOpenGLContext context;
+    context.setFormat(requestedFormat);
+    if (!context.create() || !context.makeCurrent(&surface)) {
+        *error = "Unable to create an OpenGL 3.3 Core context.";
+        return false;
+    }
+
+    const QSurfaceFormat actualFormat = context.format();
+    context.doneCurrent();
+    if (actualFormat.majorVersion() < 3 ||
+        (actualFormat.majorVersion() == 3 && actualFormat.minorVersion() < 3) ||
+        actualFormat.profile() != QSurfaceFormat::CoreProfile) {
+        *error = QString("OpenGL 3.3 Core is required, but the driver provided OpenGL %1.%2, profile %3.")
+                     .arg(actualFormat.majorVersion())
+                     .arg(actualFormat.minorVersion())
+                     .arg(static_cast<int>(actualFormat.profile()));
+        return false;
+    }
+
+    return true;
+}
 
 TemperatureSample readTemperatures() {
     TemperatureSample sample;
@@ -171,6 +207,7 @@ FrameStatistics measureResidentFrames(GViS::Visualize::Views::View3D::GLViewport
 
 int main(int argc, char* argv[]) {
     QApplication::setAttribute(Qt::AA_ShareOpenGLContexts, true);
+    QApplication::setAttribute(Qt::AA_UseDesktopOpenGL, true);
     QApplication app(argc, argv);
     QLoggingCategory::setFilterRules("*.debug=false");
 
@@ -260,6 +297,13 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    QString openGLError;
+    if (!supportsRequiredOpenGL(&openGLError)) {
+        qCritical().noquote() << "OpenGL initialization failed:" << openGLError
+                              << "Install a current GPU driver that supports OpenGL 3.3 Core.";
+        return 1;
+    }
+
     auto view =
         GViS::Visualize::Views::ViewFactory::createView(GViS::Visualize::Views::ViewType::OpenGL3D);
     auto  view3d = std::dynamic_pointer_cast<GViS::Visualize::Views::AbstractView3D>(view);
@@ -271,9 +315,6 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    QSurfaceFormat format = viewport->format();
-    format.setSwapInterval(0);
-    viewport->setFormat(format);
     viewport->setAttribute(Qt::WA_DontShowOnScreen, true);
     viewport->resize(renderWidth, renderHeight);
     view3d->setGridVisible(false);

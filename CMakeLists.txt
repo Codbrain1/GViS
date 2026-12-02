@@ -39,6 +39,14 @@ endif()
 
 
 find_package(OpenMP REQUIRED)
+
+if(NOT WIN32)
+    enable_language(C)
+    find_package(Freetype REQUIRED)
+    find_package(MPI REQUIRED COMPONENTS C)
+    find_package(X11 REQUIRED)
+endif()
+
 # 3. поиск зависимостей
 # Core - базовые классы
 # Gui - графика

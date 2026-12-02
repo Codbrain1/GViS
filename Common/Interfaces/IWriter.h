@@ -2,7 +2,7 @@
 #include "Common/Enums/IOEnums.h"
 #include "Common/Structures/FileSchemeStructures.h"
 #include "Logger/Logger.h"
-#include <Qstring>
+#include <QString>
 #include <qcontainerfwd.h>
 #include <qlogging.h>
 #include <qtypes.h>
