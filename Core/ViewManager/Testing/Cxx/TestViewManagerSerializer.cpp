@@ -37,6 +37,8 @@ class TestViewManagerSerialize : public QObject {
     void testDeserializeUnknownViewType();
     void testDeserializeDuplicateViewIds();
     void testDeserializeRestoresNameAndSettings();
+    void testSerializeAndDeserializeCameraSettings();
+    void testDeserializeLegacySettingsWithoutCamera();
     void testNullPointerHandling();
 };
 
@@ -72,6 +74,7 @@ void TestViewManagerSerialize::testCreateMultipleViewsAndSerializeNameAndSetting
     QVERIFY(first->settings.contains("grid"));
     QVERIFY(first->settings.contains("axis"));
     QVERIFY(first->settings.contains("viewport"));
+    QVERIFY(first->settings.contains("camera"));
 }
 
 void TestViewManagerSerialize::testRemoveMainView() {
@@ -199,6 +202,46 @@ void TestViewManagerSerialize::testDeserializeRestoresNameAndSettings() {
     const auto restoredGrid = restoredView->getSettingsToVariantMap().value("grid").toMap();
     QCOMPARE(restoredGrid.value("visible").toBool(), true);
     QCOMPARE(restoredGrid.value("extent").toFloat(), 42.0f);
+}
+
+void TestViewManagerSerialize::testSerializeAndDeserializeCameraSettings() {
+    ViewManager source;
+    const auto  id = createOpenGLView(source);
+    QVERIFY(!id.isNull());
+
+    auto dto = ViewManagerSerializer::toDTO(&source);
+    QVERIFY(dto.has_value());
+    auto cameraSettings = dto->views.first().settings.value("camera").toMap();
+    cameraSettings.insert("centerX", 12.5f);
+    cameraSettings.insert("centerY", -7.0f);
+    cameraSettings.insert("distance", 50.0f);
+    cameraSettings.insert("yaw", 0.75f);
+    cameraSettings.insert("initialized", true);
+    dto->views.first().settings.insert("camera", cameraSettings);
+
+    ViewManager restored;
+    QVERIFY(ViewManagerSerializer::fromDTO(*dto, &restored));
+    const auto restoredCamera = restored.getView(id)->getSettingsToVariantMap().value("camera").toMap();
+    QCOMPARE(restoredCamera.value("centerX").toFloat(), 12.5f);
+    QCOMPARE(restoredCamera.value("centerY").toFloat(), -7.0f);
+    QCOMPARE(restoredCamera.value("distance").toFloat(), 50.0f);
+    QCOMPARE(restoredCamera.value("yaw").toFloat(), 0.75f);
+    QVERIFY(restoredCamera.value("initialized").toBool());
+}
+
+void TestViewManagerSerialize::testDeserializeLegacySettingsWithoutCamera() {
+    ViewManager source;
+    const auto  id = createOpenGLView(source);
+    QVERIFY(!id.isNull());
+
+    auto dto = ViewManagerSerializer::toDTO(&source);
+    QVERIFY(dto.has_value());
+    dto->views.first().settings.remove("camera");
+
+    ViewManager restored;
+    QVERIFY(ViewManagerSerializer::fromDTO(*dto, &restored));
+    const auto restoredCamera = restored.getView(id)->getSettingsToVariantMap().value("camera").toMap();
+    QVERIFY(!restoredCamera.value("initialized").toBool());
 }
 
 void TestViewManagerSerialize::testNullPointerHandling() {

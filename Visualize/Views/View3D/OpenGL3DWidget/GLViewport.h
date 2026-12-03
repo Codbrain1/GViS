@@ -52,6 +52,8 @@ class GLViewport : public QOpenGLWidget, protected QOpenGLFunctions_3_3_Core {
     Visualize::RenderContext buildRenderContext();
     void                     fitCameraToLayers();
     void                     processPendingColorMapInvalidations();
+    void                     syncCameraSettings();
+    void                     restoreCameraFromSettings();
 
     float normalizeAngle(float angle) {
         while (angle > M_PI)
@@ -81,6 +83,8 @@ class GLViewport : public QOpenGLWidget, protected QOpenGLFunctions_3_3_Core {
 
     QColor m_backgroundColor{13, 13, 20};
     bool   m_needsCameraFit = true; // триггер для автоматического наведения камеры на объект
+    bool   m_cameraSettingsLoaded = false;
+    bool   m_syncingCameraSettings = false;
 
     // ---- отложенная инвалидация текстур палитр ----
     // GL-контекст не гарантированно активен в слоте, вызванном сигналом

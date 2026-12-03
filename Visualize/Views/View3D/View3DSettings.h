@@ -4,6 +4,7 @@
 #include <qobject.h>
 #include <qtmetamacros.h>
 #include <algorithm>
+#include "CameraSettings.h"
 
 namespace GViS::Visualize::Views::View3D {
 
@@ -235,6 +236,7 @@ class View3DSettings : public QObject {
     Q_PROPERTY(GridSettings*     grid     READ grid     CONSTANT)
     Q_PROPERTY(AxisSettings*     axis     READ axis     CONSTANT)
     Q_PROPERTY(ViewportSettings* viewport READ viewport CONSTANT)
+    Q_PROPERTY(CameraSettings*   camera   READ camera   CONSTANT)
     // clang-format on
 
   public:
@@ -242,12 +244,14 @@ class View3DSettings : public QObject {
         : QObject(parent),
           m_grid(new GridSettings(this)),
           m_axis(new AxisSettings(this)),
-          m_viewport(new ViewportSettings(this)) {
+          m_viewport(new ViewportSettings(this)),
+          m_camera(new CameraSettings(this)) {
         // прокидываем изменения дочерних настроек наверх одним сигналом —
         // удобно для View3D, чтобы подписаться один раз и перерисовываться на любое изменение
         connect(m_grid, &GridSettings::changed, this, &View3DSettings::anyChanged);
         connect(m_axis, &AxisSettings::changed, this, &View3DSettings::anyChanged);
         connect(m_viewport, &ViewportSettings::changed, this, &View3DSettings::anyChanged);
+        connect(m_camera, &CameraSettings::changed, this, &View3DSettings::anyChanged);
     }
 
     GridSettings* grid() const {
@@ -262,6 +266,10 @@ class View3DSettings : public QObject {
         return m_viewport;
     }
 
+    CameraSettings* camera() const {
+        return m_camera;
+    }
+
   signals:
     void anyChanged();
 
@@ -269,6 +277,7 @@ class View3DSettings : public QObject {
     GridSettings*     m_grid;
     AxisSettings*     m_axis;
     ViewportSettings* m_viewport;
+    CameraSettings*   m_camera;
 };
 
 // ============================================================

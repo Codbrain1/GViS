@@ -39,8 +39,10 @@ Session::VideoPlayerDTO VideoController::playerState() const {
             if (!settings)
                 continue;
 
-            state.layers.append({m_playerLayerSources.value(layer->layerId()),
-                                 Reflection::QObjectToVariantMap(settings.get())});
+            Session::VideoPlayerLayerDTO layerState;
+            layerState.sourceLayerId = m_playerLayerSources.value(layer->layerId());
+            layerState.settings      = Reflection::QObjectToVariantMap(settings.get());
+            state.layers.append(std::move(layerState));
         }
     }
     return state;

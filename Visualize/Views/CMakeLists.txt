@@ -11,6 +11,7 @@ set(View3D_SOURSES
         View3D/AbstractView3D.h
         View3D/AbstractView3D.cpp
         View3D/View3DSettings.h
+        View3D/CameraSettings.h
         View3D/OpenGL3DWidget/OpenGL3DWidget.h
         View3D/OpenGL3DWidget/OpenGL3DWidget.cpp
         View3D/OpenGL3DWidget/AxisRenderer.h

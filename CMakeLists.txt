@@ -86,6 +86,7 @@ target_compile_options(project_config INTERFACE -Wall -Wextra -fopenmp)
 target_compile_options(project_config INTERFACE $<$<CONFIG:Release>:-O2>)
 target_compile_options(project_config INTERFACE $<$<CONFIG:Debug>: -O0 -g3 -fno-omit-frame-pointer>)
 target_compile_definitions(project_config INTERFACE
+    "GVIS_PROGRAM_VERSION=\"${PROJECT_VERSION}\""
     $<$<CONFIG:Debug>:GViS_PROJECT_DEBUG_MODE>
 )
 set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)

@@ -35,6 +35,12 @@ QVariantMap AbstractView3D::getSettingsToVariantMap() const {
         QVariantMap viewportSettings = Reflection::QObjectToVariantMap(viewport);
         settingsMap.insert(QStringLiteral("viewport"), viewportSettings);
     }
+
+    if (const auto camera = m_settings->camera()) {
+        QVariantMap cameraSettings = Reflection::QObjectToVariantMap(camera);
+        cameraSettings.insert(QStringLiteral("version"), View3D::CameraSettings::formatVersion);
+        settingsMap.insert(QStringLiteral("camera"), cameraSettings);
+    }
     return settingsMap;
 }
 
@@ -59,6 +65,15 @@ bool AbstractView3D::setSettingsFromVariantMap(const QVariantMap& settings) {
             Reflection::variantMapToQObject(settings.value(QStringLiteral("viewport")).toMap(),
                                             viewport);
         applied |= result.success;
+    }
+    if (const auto camera = m_settings->camera();
+        settings.contains(QStringLiteral("camera")) && camera) {
+        const QVariantMap cameraMap = settings.value(QStringLiteral("camera")).toMap();
+        const int version = cameraMap.value(QStringLiteral("version"), 1).toInt();
+        if (version == View3D::CameraSettings::formatVersion) {
+            const auto result = Reflection::variantMapToQObject(cameraMap, camera);
+            applied |= result.success;
+        }
     }
     return applied;
 }

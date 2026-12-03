@@ -26,10 +26,12 @@ Q_ENUM_NS(ProjectFormat)
 
 class ExperimentDTO {
     Q_GADGET
+    Q_PROPERTY(int version MEMBER version)
     Q_PROPERTY(QUuid id MEMBER id)
     Q_PROPERTY(QString name MEMBER name)
     Q_PROPERTY(QList<QUuid> snapshots MEMBER snapshots)
   public:
+    int          version = 1;
     QUuid        id;
     QString      name;
     QList<QUuid> snapshots;
@@ -39,11 +41,13 @@ class ExperimentDTO {
 
 class SnapshotDTO {
     Q_GADGET
+    Q_PROPERTY(int version MEMBER version)
     Q_PROPERTY(QUuid id MEMBER id)
     Q_PROPERTY(QString name MEMBER name)
     Q_PROPERTY(double timestamp MEMBER timestamp)
     Q_PROPERTY(QList<QUuid> nodes MEMBER nodes)
   public:
+    int          version = 1;
     QUuid        id;
     QString      name;
     double       timestamp;
@@ -54,6 +58,7 @@ class SnapshotDTO {
 
 class DataNodeDTO {
     Q_GADGET
+    Q_PROPERTY(int version MEMBER version)
     Q_PROPERTY(QUuid id MEMBER id)
     Q_PROPERTY(QString name MEMBER name)
     Q_PROPERTY(QString path MEMBER path)
@@ -62,6 +67,7 @@ class DataNodeDTO {
     Q_PROPERTY(IO::FileFormat format MEMBER format)
 
   public:
+    int                          version = 1;
     QUuid                        id;
     QString                      name;
     QString                      path;
@@ -74,10 +80,12 @@ class DataNodeDTO {
 
 class ObjectRegistryDTO {
     Q_GADGET
+    Q_PROPERTY(int version MEMBER version)
     Q_PROPERTY(QList<ExperimentDTO> experiments MEMBER experiments)
     Q_PROPERTY(QList<SnapshotDTO> snapshots MEMBER snapshots)
     Q_PROPERTY(QList<DataNodeDTO> nodes MEMBER nodes)
   public:
+    int                version = 1;
     QList<ExperimentDTO> experiments;
     QList<SnapshotDTO>   snapshots;
     QList<DataNodeDTO>   nodes;
@@ -86,12 +94,14 @@ class ObjectRegistryDTO {
 
 class ViewDTO {
     Q_GADGET
+    Q_PROPERTY(int version MEMBER version)
     Q_PROPERTY(QUuid id MEMBER id)
     Q_PROPERTY(QString name MEMBER name)
     Q_PROPERTY(Visualize::Views::ViewType type MEMBER type)
     Q_PROPERTY(QVariantMap settings MEMBER settings)
 
   public:
+    int                        version = 1;
     QUuid                      id;
     QString                    name;
     Visualize::Views::ViewType type;
@@ -101,9 +111,11 @@ class ViewDTO {
 
 class ViewManagerDTO {
     Q_GADGET
+    Q_PROPERTY(int version MEMBER version)
     Q_PROPERTY(QUuid mainViewId MEMBER mainViewId)
     Q_PROPERTY(QList<ViewDTO> views MEMBER views)
   public:
+    int            version = 1;
     QUuid          mainViewId;
     QList<ViewDTO> views;
     bool           operator==(const ViewManagerDTO&) const = default;
@@ -111,6 +123,7 @@ class ViewManagerDTO {
 
 class LayerDTO {
     Q_GADGET
+    Q_PROPERTY(int version MEMBER version)
     Q_PROPERTY(QUuid layerId MEMBER layerId)
     Q_PROPERTY(QUuid nodeId MEMBER nodeId)
     Q_PROPERTY(QUuid viewId MEMBER viewId)
@@ -119,6 +132,7 @@ class LayerDTO {
     Q_PROPERTY(GViS::Visualize::Layers::RenderLayerType renderType MEMBER renderType)
     Q_PROPERTY(QVariantMap settings MEMBER settings)
   public:
+    int                                version = 1;
     QUuid                              layerId;
     QUuid                              nodeId;   // На какой DataNode ссылается
     QUuid                              viewId;   // В каком окне отрисовывается
@@ -131,34 +145,42 @@ class LayerDTO {
 
 class LayerManagerDTO {
     Q_GADGET
+    Q_PROPERTY(int version MEMBER version)
     Q_PROPERTY(QList<LayerDTO> layers MEMBER layers)
   public:
+    int                 version = 1;
     QList<LayerDTO> layers;
     bool            operator==(const LayerManagerDTO&) const = default;
 };
 
 class FileSchemeRegistryDTO {
     Q_GADGET
+    Q_PROPERTY(int version MEMBER version)
     Q_PROPERTY(QList<GViS::IO::ReadSchemeUI> readSchemes MEMBER readSchemes)
     Q_PROPERTY(QList<GViS::IO::WriteSchemeUI> writeSchemes MEMBER writeSchemes)
   public:
+    int                    version = 1;
     QList<IO::ReadSchemeUI>  readSchemes;
     QList<IO::WriteSchemeUI> writeSchemes;
 };
 
 class ColorMapManagerDTO {
     Q_GADGET
+    Q_PROPERTY(int version MEMBER version)
     Q_PROPERTY(QList<GViS::Visualize::ColorMap> colorMaps MEMBER colorMaps)
   public:
+    int                       version = 1;
     QList<Visualize::ColorMap> colorMaps;
     bool                       operator==(const ColorMapManagerDTO&) const = default;
 };
 
 class VideoPlayerLayerDTO {
     Q_GADGET
+    Q_PROPERTY(int version MEMBER version)
     Q_PROPERTY(QUuid sourceLayerId MEMBER sourceLayerId)
     Q_PROPERTY(QVariantMap settings MEMBER settings)
   public:
+    int        version = 1;
     QUuid       sourceLayerId;
     QVariantMap settings;
     bool        operator==(const VideoPlayerLayerDTO&) const = default;
@@ -166,11 +188,13 @@ class VideoPlayerLayerDTO {
 
 class VideoPlayerDTO {
     Q_GADGET
+    Q_PROPERTY(int version MEMBER version)
     Q_PROPERTY(QUuid experimentId MEMBER experimentId)
     Q_PROPERTY(QUuid referenceSnapshotId MEMBER referenceSnapshotId)
     Q_PROPERTY(QUuid currentSnapshotId MEMBER currentSnapshotId)
     Q_PROPERTY(QList<VideoPlayerLayerDTO> layers MEMBER layers)
   public:
+    int                        version = 1;
     QUuid                      experimentId;
     QUuid                      referenceSnapshotId;
     QUuid                      currentSnapshotId;
@@ -180,6 +204,8 @@ class VideoPlayerDTO {
 
 class ProjectDTO {
     Q_GADGET
+    Q_PROPERTY(int formatVersion MEMBER formatVersion)
+    Q_PROPERTY(QString programVersion MEMBER programVersion)
     Q_PROPERTY(GViS::Session::ObjectRegistryDTO objregDTO MEMBER objregDTO)
     Q_PROPERTY(GViS::Session::ViewManagerDTO viewmanDTO MEMBER viewmanDTO)
     Q_PROPERTY(GViS::Session::LayerManagerDTO layermanDTO MEMBER layermanDTO)
@@ -187,6 +213,12 @@ class ProjectDTO {
     Q_PROPERTY(GViS::Session::VideoPlayerDTO videoPlayerDTO MEMBER videoPlayerDTO)
 
   public:
+    int                formatVersion = 1;
+#ifdef GVIS_PROGRAM_VERSION
+    QString            programVersion = QStringLiteral(GVIS_PROGRAM_VERSION);
+#else
+    QString            programVersion = QStringLiteral("1.2");
+#endif
     ObjectRegistryDTO  objregDTO;
     ViewManagerDTO     viewmanDTO;
     LayerManagerDTO    layermanDTO;
