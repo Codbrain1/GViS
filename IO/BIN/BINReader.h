@@ -27,6 +27,7 @@ class BINReader : public IReader {
     // Вход: указатель на текущий байт файла (ptr), индекс текущей частицы (i)
     // Выход: указатель на следующий байт после прочитанного
     ReadResult read(const QString& path, const ReadScheme& scheme) const override;
+    MetadataResult readMetadata(const QString& path, const ReadScheme& scheme) const override;
 
   private:
     using ParserFunc    = std::function<const uchar*(const uchar*, int)>;
@@ -90,6 +91,7 @@ class BINReader : public IReader {
                                    int          indComp);
     void        createCells(ReadContext& context) const;
     bool        validate(const QFile& file, const ReadScheme& scheme) const;
+    MetadataResult readHeader(QFile& file, const QString& path, const ReadScheme& scheme) const;
 };
 
 // Реализация шаблонных методов

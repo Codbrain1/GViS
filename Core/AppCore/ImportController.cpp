@@ -24,6 +24,7 @@
 #include <qobjectdefs.h>
 #include "IO/ReaderFactory.h"
 #include "Structures/FileSchemeStructures.h"
+#include <algorithm>
 #include <cmath>
 #include <optional>
 
@@ -59,11 +60,16 @@ void ImportController::initialize() {
                 if (!experimentId.isNull())
                     m_taskToExperiment.insert(taskId, experimentId);
             });
+    connect(m_importFilesWorkflow.get(),
+            &ImportFilesWorkflow::metadataBatchReady,
+            this,
+            &ImportController::handleMetadataBatchReady);
     connect(m_dataCache.get(), &DataCache::nodeDataLoaded, this, &ImportController::nodeDataLoaded);
     m_dataCache->initialize();
 
     connect(m_dataManager, &Core::DataManager::ioFinished, this, [this](const QUuid& taskId, bool) {
         m_activeTasks.remove(taskId);
+        m_taskToExperiment.remove(taskId);
     });
 }
 
@@ -223,6 +229,49 @@ void ImportController::handleFileReady(const QUuid&         taskId,
 
     if (!isInsideExperiment)
         emit nodeImported(node->id);
+}
+
+void ImportController::handleMetadataBatchReady(const QUuid&                     taskId,
+                                                const QUuid&                     experimentId,
+                                                const QList<IO::MetadataResult>& metadata,
+                                                const QMap<QString, QUuid>& schemeIdsByPath) {
+    Q_UNUSED(taskId);
+    if (experimentId.isNull() || !m_objectRegistry || !m_objectRegistry->getExperiment(experimentId))
+        return;
+
+    auto sortedMetadata = metadata;
+    std::sort(sortedMetadata.begin(),
+              sortedMetadata.end(),
+              [](const IO::MetadataResult& left, const IO::MetadataResult& right) {
+                  return left.timestamp < right.timestamp;
+              });
+
+    QList<QUuid> nodesToLoad;
+    for (const auto& result : sortedMetadata) {
+        if (!result.isSuccess())
+            continue;
+
+        const QString               fileName = QFileInfo(result.path).fileName();
+        const Visualize::EntityType type     = IO::Utils::getEntityType(fileName);
+        auto node = std::make_shared<Core::DataNode>(nullptr,
+                                                     fileName,
+                                                     GViS::Physics::Math::calculateTimestamp(result.timestamp),
+                                                     type);
+        node->path             = result.path;
+        node->format           = result.format;
+        node->scheme           = schemeIdsByPath.value(result.path);
+        node->stats.pointCount = result.pointCount;
+
+        m_objectRegistry->registerNodeToExperiment(node, experimentId);
+        if (nodesToLoad.size() < kInitialExperimentFileCount)
+            nodesToLoad.append(node->id);
+    }
+
+    for (const auto& nodeId : nodesToLoad)
+        onRequestDataLoad(nodeId);
+
+    if (!sortedMetadata.isEmpty())
+        emit markSessionDirty();
 }
 
 void ImportController::onRequestDataLoad(const QUuid& nodeId) {

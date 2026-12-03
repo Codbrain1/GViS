@@ -34,6 +34,8 @@ GLViewport::GLViewport(View3DSettings* settings, QWidget* parent)
     // перерисовка при любом изменении
     connect(m_settings, &View3DSettings::anyChanged, this, [this]() {
         m_backgroundColor = m_settings->viewport()->backgroundColor();
+        if (!m_syncingCameraSettings)
+            restoreCameraFromSettings();
         update();
     });
 
@@ -52,6 +54,7 @@ GLViewport::GLViewport(View3DSettings* settings, QWidget* parent)
             });
 
     m_backgroundColor = m_settings->viewport()->backgroundColor();
+    restoreCameraFromSettings();
 
     setMouseTracking(true);
 }
@@ -77,7 +80,7 @@ void GLViewport::attachRenderLayer(const QUuid&                                 
         doneCurrent();
     }
     m_layers.insert(layerId, layer);
-    m_needsCameraFit = true;
+    m_needsCameraFit = !m_cameraSettingsLoaded;
     update();
 }
 
@@ -105,6 +108,7 @@ void GLViewport::resetCamera() {
     m_yaw            = 0.0f;
     m_pitch          = 0.3f; // небольшой наклон по умолчанию — удобнее чистого top-down
     m_needsCameraFit = true;
+    syncCameraSettings();
     update();
 }
 
@@ -127,6 +131,7 @@ void GLViewport::setCameraPreset(CameraViewType presetIndex) {
             m_pitch = qDegreesToRadians(25.0f);
             break; // Isometric
     }
+    syncCameraSettings();
     update();
 }
 
@@ -186,6 +191,44 @@ void GLViewport::fitCameraToLayers() {
     m_distance       = diag > 0.0f ? diag * 0.75f : 10.0f;
     m_axisExtent     = diag > 0.0f ? diag * 0.5f : 10.0f;
     m_settings->grid()->setExtent(m_axisExtent);
+    syncCameraSettings();
+}
+
+void GLViewport::syncCameraSettings() {
+    if (!m_settings || !m_settings->camera())
+        return;
+
+    auto* camera = m_settings->camera();
+    m_syncingCameraSettings = true;
+    camera->setCenterX(m_center.x());
+    camera->setCenterY(m_center.y());
+    camera->setCenterZ(m_center.z());
+    camera->setDistance(m_distance);
+    camera->setYaw(m_yaw);
+    camera->setPitch(m_pitch);
+    camera->setRoll(m_roll);
+    camera->setInitialized(true);
+    m_syncingCameraSettings = false;
+}
+
+void GLViewport::restoreCameraFromSettings() {
+    if (!m_settings || !m_settings->camera())
+        return;
+
+    const auto* camera = m_settings->camera();
+    if (!camera->initialized()) {
+        m_cameraSettingsLoaded = false;
+        return;
+    }
+    m_center.setX(camera->centerX());
+    m_center.setY(camera->centerY());
+    m_center.setZ(camera->centerZ());
+    m_distance = std::max(camera->distance(), 0.001f);
+    m_yaw = camera->yaw();
+    m_pitch = camera->pitch();
+    m_roll = camera->roll();
+    m_needsCameraFit = false;
+    m_cameraSettingsLoaded = true;
 }
 
 Visualize::RenderContext GLViewport::buildRenderContext() {
@@ -360,6 +403,7 @@ void GLViewport::mouseMoveEvent(QMouseEvent* event) {
         m_pitch = normalizeAngle(m_pitch + delta.y() * 0.01f);
     }
 
+    syncCameraSettings();
     update();
 }
 
@@ -370,6 +414,7 @@ void GLViewport::mouseReleaseEvent(QMouseEvent*) {
 void GLViewport::wheelEvent(QWheelEvent* event) {
     const float delta = event->angleDelta().y() / 120.0f;
     m_distance        = std::max(m_distance * std::pow(0.9f, delta), 0.001f);
+    syncCameraSettings();
     update();
 }
 

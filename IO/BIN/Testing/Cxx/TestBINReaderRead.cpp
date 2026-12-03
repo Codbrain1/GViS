@@ -162,6 +162,20 @@ class TestBINReaderRead : public QObject {
         QVERIFY(!invalidResult.data);
     }
 
+    void testReadsMetadataWithoutCreatingVtkData() {
+        const QString path = CreateTestFile(7, 0, VTK_DOUBLE, VTK_DOUBLE);
+        QVERIFY(!path.isEmpty());
+
+        BINReader reader;
+        const auto result = reader.readMetadata(path, createScheme(true, VTK_DOUBLE, VTK_DOUBLE));
+
+        QVERIFY(result.isSuccess());
+        QCOMPARE(result.path, path);
+        QCOMPARE(result.pointCount, 7.0);
+        QCOMPARE(result.format, FileFormat::BIN);
+        QFile::remove(path);
+    }
+
   private:
     template <typename T> void writeRaw(QDataStream& out, T value) {
         // Приводим к LittleEndian (так как ридер ожидает LittleEndian)

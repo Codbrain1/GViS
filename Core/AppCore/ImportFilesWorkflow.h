@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Common/Enums/IOEnums.h"
+#include "IO/ReadResult.h"
+#include <QList>
 #include <QMap>
 #include <QObject>
 #include <QStringList>
@@ -31,11 +33,22 @@ class ImportFilesWorkflow final : public QObject {
                      const QUuid&               experimentId,
                      int                        totalFiles,
                      const QMap<QString, QUuid>& schemeIdsByPath);
+    void metadataBatchReady(const QUuid&                     taskId,
+                            const QUuid&                     experimentId,
+                            const QList<IO::MetadataResult>& metadata,
+                            const QMap<QString, QUuid>&      schemeIdsByPath);
 
   private:
+    struct MetadataTask {
+        QUuid                       experimentId;
+        QMap<QString, QUuid>        schemeIdsByPath;
+        QList<IO::MetadataResult> metadata;
+    };
+
     Core::DataManager*        m_dataManager;
     Core::ObjectRegistry*     m_objectRegistry;
     Core::FileSchemeRegistry* m_fileSchemeRegistry;
+    QMap<QUuid, MetadataTask> m_metadataTasks;
 };
 
 } // namespace GViS::Core::Controllers

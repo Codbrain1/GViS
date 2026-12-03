@@ -89,29 +89,19 @@ ReadResult BINReader::read(const QString& path, const ReadScheme& scheme) const 
     }
 
     // >---------------   2. ===== Чтение заголовка =====   ---------------<
-    QDataStream headerStream(&file);
-    headerStream.setByteOrder(QDataStream::LittleEndian);
-    headerStream.setFloatingPointPrecision(
-        QDataStream::DoublePrecision); // TODO: может выдать некоорректные данные если в заголовке
-                                       // вместо double, записано float
-
-    int    N         = 0;
-    double timestamp = 0;
-    headerStream >> N;
-    headerStream >> timestamp;
-    if (headerStream.status() != QDataStream::Ok || N <= 0) {
-        qCritical(LogIO) << "Incorrect number of particles: " << N;
+    const auto metadata = readHeader(file, path, scheme);
+    if (!metadata.isSuccess()) {
         return {nullptr,
-                path,
-                "Incorrect number of particles in file " + path,
-                0,
-                0,
-                FileFormat::BIN,
-                scheme,
-                ReadStatus::InvalidFileStructure};
+                metadata.path,
+                metadata.errMessage,
+                metadata.timestamp,
+                metadata.pointCount,
+                metadata.format,
+                metadata.scheme,
+                metadata.status};
     }
-    qCDebug(LogIO) << "Reading N = " << N << "; timestamp = " << timestamp
-                   << " in File: " << file.fileName();
+    const int    N         = static_cast<int>(metadata.pointCount);
+    const double timestamp = metadata.timestamp;
 
     // >---------------   3. ===== Подготовка контекста файла =====   ---------------<
     // Рассчет занимаемой памяти для одной частицы
@@ -252,6 +242,83 @@ ReadResult BINReader::read(const QString& path, const ReadScheme& scheme) const 
     res.format     = FileFormat::BIN;
     res.scheme     = scheme;
     return res;
+}
+
+MetadataResult BINReader::readMetadata(const QString& path, const ReadScheme& scheme) const {
+    if (!path.endsWith(".bin", Qt::CaseInsensitive)) {
+        return {path,
+                "BinReader requires .bin file format: " + path,
+                0.0,
+                0.0,
+                FileFormat::BIN,
+                scheme,
+                ReadStatus::InvalidFormat};
+    }
+
+    QFile file(path);
+    if (!validate(file, scheme)) {
+        return {path,
+                "Unsupported file structure: " + path,
+                0.0,
+                0.0,
+                FileFormat::BIN,
+                scheme,
+                ReadStatus::InvalidFileStructure};
+    }
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {path,
+                "Could not open file: " + path,
+                0.0,
+                0.0,
+                FileFormat::BIN,
+                scheme,
+                ReadStatus::FileNotFound};
+    }
+
+    const auto& config = std::get<ColumnScheme>(scheme);
+    if (config.headerOffsetBytes > 0 && !file.seek(config.headerOffsetBytes)) {
+        return {path,
+                "Could not read file header: " + path,
+                0.0,
+                0.0,
+                FileFormat::BIN,
+                scheme,
+                ReadStatus::InvalidFileStructure};
+    }
+    return readHeader(file, path, scheme);
+}
+
+MetadataResult BINReader::readHeader(QFile&              file,
+                                     const QString&       path,
+                                     const ReadScheme& scheme) const {
+    QDataStream headerStream(&file);
+    headerStream.setByteOrder(QDataStream::LittleEndian);
+    headerStream.setFloatingPointPrecision(QDataStream::DoublePrecision);
+
+    int    particleCount = 0;
+    double timestamp     = 0.0;
+    headerStream >> particleCount;
+    headerStream >> timestamp;
+    if (headerStream.status() != QDataStream::Ok || particleCount <= 0) {
+        qCWarning(LogIO) << "Incorrect number of particles:" << particleCount << "in" << path;
+        return {path,
+                "Incorrect number of particles in file " + path,
+                0.0,
+                0.0,
+                FileFormat::BIN,
+                scheme,
+                ReadStatus::InvalidFileStructure};
+    }
+
+    qCDebug(LogIO) << "Reading N =" << particleCount << "; timestamp =" << timestamp
+                   << "in File:" << file.fileName();
+    return {path,
+            {},
+            timestamp,
+            static_cast<double>(particleCount),
+            FileFormat::BIN,
+            scheme,
+            ReadStatus::Succes};
 }
 
 bool BINReader::validate(const QFile& file, const ReadScheme& scheme) const {

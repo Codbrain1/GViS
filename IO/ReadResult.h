@@ -5,6 +5,20 @@
 #include <vtkMultiBlockDataSet.h>
 
 namespace GViS::IO {
+struct MetadataResult {
+    QString        path;
+    QString        errMessage;
+    double         timestamp  = 0.0;
+    double         pointCount = 0.0;
+    IO::FileFormat format     = IO::FileFormat::Unknown;
+    IO::ReadScheme scheme;
+    ReadStatus     status = ReadStatus::UnknownError;
+
+    bool isSuccess() const {
+        return status == ReadStatus::Succes;
+    }
+};
+
 struct ReadResult { // результат чтения одного файла
     vtkSmartPointer<vtkDataSet> data = nullptr;
     QString                     path;

@@ -125,6 +125,58 @@ QUuid DataManager::importBatchDataAsync(const QList<IO::BatchTask>& tasks, IO::I
     return taskId;
 }
 
+QUuid DataManager::importBatchMetadataAsync(const QList<IO::BatchTask>& tasks, IO::ImportRole role) {
+    QUuid taskId = QUuid::createUuid();
+    if (tasks.isEmpty()) {
+        emit errorOccured(QString("Tasks list is empty"));
+        emit ioFinished(taskId, false);
+        return taskId;
+    }
+
+    emit ioStarted(taskId, QString("Read File Metadata"), tasks.size());
+    auto* watcher = new QFutureWatcher<IO::MetadataResult>(this);
+    connect(watcher,
+            &QFutureWatcher<IO::MetadataResult>::resultReadyAt,
+            this,
+            [this, watcher, taskId, role](int index) {
+                const IO::MetadataResult result = watcher->resultAt(index);
+                if (result.isSuccess()) {
+                    emit metadataReady(taskId, result, role);
+                } else {
+                    emit metadataReadFailed(taskId, result, role);
+                    emit errorOccured(result.errMessage);
+                }
+                emit progressChanged(taskId, watcher->progressValue(), watcher->progressMaximum());
+            });
+    connect(watcher, &QFutureWatcher<IO::MetadataResult>::finished, this, [this, watcher, taskId]() {
+        const auto results = watcher->future().results();
+        const bool success =
+            !results.isEmpty() &&
+            std::all_of(results.cbegin(), results.cend(), [](const IO::MetadataResult& result) {
+                return result.isSuccess();
+            });
+        emit ioFinished(taskId, success);
+        watcher->deleteLater();
+    });
+
+    watcher->setFuture(m_taskManager->mapIO(
+        tasks, [](const IO::BatchTask& task) -> IO::MetadataResult {
+            const auto format = IO::Utils::getFormat(task.path);
+            auto       reader = IO::createReader(format);
+            if (!reader) {
+                return {task.path,
+                        "Unsupported file format",
+                        0.0,
+                        0.0,
+                        format,
+                        task.scheme,
+                        IO::ReadStatus::InvalidFormat};
+            }
+            return reader->readMetadata(task.path, task.scheme);
+        }));
+    return taskId;
+}
+
 void DataManager::importBatchIdendicalDataAsync(const QStringList&    paths,
                                                 const IO::ReadScheme& scheme,
                                                 IO::FileFormat        format,

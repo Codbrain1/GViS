@@ -15,6 +15,28 @@ ImportFilesWorkflow::ImportFilesWorkflow(Core::DataManager*        dataManager,
       m_dataManager(dataManager),
       m_objectRegistry(objectRegistry),
       m_fileSchemeRegistry(fileSchemeRegistry) {
+    connect(m_dataManager,
+            &Core::DataManager::metadataReady,
+            this,
+            [this](const QUuid& taskId, const IO::MetadataResult& result, IO::ImportRole) {
+                auto task = m_metadataTasks.find(taskId);
+                if (task != m_metadataTasks.end())
+                    task->metadata.append(result);
+            });
+    connect(m_dataManager,
+            &Core::DataManager::ioFinished,
+            this,
+            [this](const QUuid& taskId, bool) {
+                auto task = m_metadataTasks.find(taskId);
+                if (task == m_metadataTasks.end())
+                    return;
+
+                emit metadataBatchReady(taskId,
+                                        task->experimentId,
+                                        task->metadata,
+                                        task->schemeIdsByPath);
+                m_metadataTasks.erase(task);
+            });
 }
 
 void ImportFilesWorkflow::start(const QStringList&          paths,
@@ -44,11 +66,18 @@ void ImportFilesWorkflow::start(const QStringList&          paths,
     if (tasks.isEmpty())
         return;
 
-    const auto taskId =
-        tasks.size() == 1 ? m_dataManager->importDataAsync(tasks.first().path, tasks.first().scheme)
-                          : m_dataManager->importBatchDataAsync(tasks);
+    const bool importMetadataOnly = !targetExperimentId.isNull();
+    const auto taskId = importMetadataOnly
+                            ? m_dataManager->importBatchMetadataAsync(tasks)
+                            : (tasks.size() == 1
+                                   ? m_dataManager->importDataAsync(tasks.first().path,
+                                                                    tasks.first().scheme)
+                                   : m_dataManager->importBatchDataAsync(tasks));
     if (!taskId.isNull())
         emit taskStarted(taskId, targetExperimentId, tasks.size(), schemeIdsByPath);
+    if (importMetadataOnly && !taskId.isNull()) {
+        m_metadataTasks.insert(taskId, {targetExperimentId, schemeIdsByPath, {}});
+    }
 }
 
 } // namespace GViS::Core::Controllers

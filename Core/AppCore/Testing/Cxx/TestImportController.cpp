@@ -3,6 +3,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <algorithm>
 
 #include "Common/Structures/ObjectRegistryStructures.h"
 #include "Core/AppCore/ImportController.h"
@@ -129,6 +130,30 @@ class TestImportController : public QObject {
         QVERIFY(node->data != nullptr);
     }
 
+    void testReadsBatchMetadataWithoutImportingData() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString path = createGasBin(directory.filePath("Gas_metadata.bin"), 3.5);
+        QVERIFY(!path.isEmpty());
+
+        const GViS::IO::PresetKey key{GViS::Visualize::EntityType::Gas,
+                                      GViS::IO::FileFormat::BIN,
+                                      GViS::IO::ModelingProgrammVersion::V2};
+        const auto schemeId = m_fileSchemeRegistry->findPresetId(key);
+        QVERIFY(schemeId.has_value());
+        const auto scheme = m_fileSchemeRegistry->getReadScheme(*schemeId);
+        QVERIFY(scheme.has_value());
+
+        QSignalSpy metadataSpy(m_dataManager.get(), &DataManager::metadataReady);
+        QSignalSpy finishedSpy(m_dataManager.get(), &DataManager::ioFinished);
+        m_dataManager->importBatchMetadataAsync({{path, *scheme}});
+
+        QTRY_COMPARE(metadataSpy.count(), 1);
+        QTRY_COMPARE(finishedSpy.count(), 1);
+        QCOMPARE(finishedSpy.front().at(1).toBool(), true);
+        QCOMPARE(m_registry->nodeCount(), 0);
+    }
+
     void testPersistsV2_3SchemeIdForImportedGas() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
@@ -179,6 +204,35 @@ class TestImportController : public QObject {
         QCOMPARE(experiment->name, QStringLiteral("Batch experiment"));
         QCOMPARE(experiment->snapshots.size(), 1);
         QCOMPARE(experiment->snapshots.front()->components.size(), 2);
+    }
+
+    void testLoadsOnlyFirstTenExperimentFilesByTimestamp() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+
+        QStringList paths;
+        for (int timestamp = 11; timestamp >= 0; --timestamp) {
+            const QString path = createGasBin(
+                directory.filePath(QString("Gas_%1.bin").arg(timestamp, 2, 10, QLatin1Char('0'))),
+                static_cast<double>(timestamp));
+            QVERIFY(!path.isEmpty());
+            paths.append(path);
+        }
+
+        m_controller->importExperiment(paths, QStringLiteral("Lazy experiment"));
+
+        QTRY_COMPARE(m_registry->nodeCount(), 12);
+        const auto nodes = m_registry->getAllNodes();
+        QTRY_VERIFY(std::count_if(nodes.cbegin(),
+                                  nodes.cend(),
+                                  [](const std::shared_ptr<DataNode>& node) {
+                                      return node->data != nullptr;
+                                  }) == 10);
+
+        for (const auto& node : nodes) {
+            const int timestamp = QFileInfo(node->path).baseName().right(2).toInt();
+            QCOMPARE(node->isLoaded(), timestamp < 10);
+        }
     }
 
     void testRejectsFailedSingleImportWithoutRegisteringNode() {

@@ -85,10 +85,14 @@ class ImportController : public QObject {
 
   private slots:
     void handleFileReady(const QUuid& taskId, IO::ReadResult result, IO::ImportRole role);
+    void handleMetadataBatchReady(const QUuid&                     taskId,
+                                  const QUuid&                     experimentId,
+                                  const QList<IO::MetadataResult>& metadata,
+                                  const QMap<QString, QUuid>&      schemeIdsByPath);
 
   private:
     struct TaskInfo {
-        int                 totalFiles = 1;
+        int                  totalFiles = 1;
         QMap<QString, QUuid> schemeIdsByPath;
     };
 
@@ -103,6 +107,8 @@ class ImportController : public QObject {
     QMap<QString, Session::DataNodeState> m_restoringNodes;
 
     bool m_autoGrouping = true;
+
+    static constexpr int kInitialExperimentFileCount = 30;
 
     std::unique_ptr<ImportFilesWorkflow>      m_importFilesWorkflow;
     std::unique_ptr<ImportExperimentWorkflow> m_importExperimentWorkflow;
