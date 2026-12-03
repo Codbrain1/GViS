@@ -206,12 +206,12 @@ class TestImportController : public QObject {
         QCOMPARE(experiment->snapshots.front()->components.size(), 2);
     }
 
-    void testLoadsOnlyFirstTenExperimentFilesByTimestamp() {
+    void testLoadsOnlyFirstThirtyExperimentFilesByTimestamp() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());
 
         QStringList paths;
-        for (int timestamp = 11; timestamp >= 0; --timestamp) {
+        for (int timestamp = 31; timestamp >= 0; --timestamp) {
             const QString path = createGasBin(
                 directory.filePath(QString("Gas_%1.bin").arg(timestamp, 2, 10, QLatin1Char('0'))),
                 static_cast<double>(timestamp));
@@ -221,17 +221,17 @@ class TestImportController : public QObject {
 
         m_controller->importExperiment(paths, QStringLiteral("Lazy experiment"));
 
-        QTRY_COMPARE(m_registry->nodeCount(), 12);
+        QTRY_COMPARE(m_registry->nodeCount(), 32);
         const auto nodes = m_registry->getAllNodes();
         QTRY_VERIFY(std::count_if(nodes.cbegin(),
                                   nodes.cend(),
                                   [](const std::shared_ptr<DataNode>& node) {
                                       return node->data != nullptr;
-                                  }) == 10);
+                                  }) == 30);
 
         for (const auto& node : nodes) {
             const int timestamp = QFileInfo(node->path).baseName().right(2).toInt();
-            QCOMPARE(node->isLoaded(), timestamp < 10);
+            QCOMPARE(node->isLoaded(), timestamp < 30);
         }
     }
 
