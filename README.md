@@ -86,9 +86,9 @@ GViS/
 
 ### Prerequisites
 
-- **Compiler:** C++20 compatible compiler (GCC 13+, Clang 16+)
+- **Compiler:** C++23 compatible compiler (GCC 13+, Clang 16+)
 - **Qt:** Qt 6.11+ (`Core`, `Gui`, `Widgets`, `OpenGL`, `OpenGLWidgets`, `Concurrent`, `PrintSupport`)
-- **Build System:** CMake 3.25+
+- **Build System:** CMake 3.30+
 - **Dependencies:** VTK (PointData/DataSet containers), QCustomPlot, OpenGL 3.3+ capable GPU
 
 ### Build Instructions
@@ -101,9 +101,138 @@ cd GViS
 # 2. Configure with CMake
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 
-# 3. Build the executable
-cmake --build build --parallel
+# 3. Build all project targets
+cmake --build build
 
+```
+
+### Ubuntu
+
+Инструкция рассчитана на Ubuntu 24.04 или новее. Нужны OpenGL 3.3 Core или новее и установленный драйвер GPU.
+
+**Важно:** проект поддерживает только Qt 6.11 и новее. Qt ниже версии 6.11 не поддерживается.
+
+#### 1. Установить системные зависимости
+
+```bash
+sudo apt update
+sudo apt install -y \
+    build-essential git ninja-build pkg-config \
+    python3 python3-venv python3-pip \
+    libgl1-mesa-dev libegl1-mesa-dev libx11-dev \
+    libfreetype6-dev libopenmpi-dev openmpi-bin \
+    libvtk9-dev mesa-utils
+```
+
+Пакет `libvtk9-dev` устанавливает VTK и его зависимости. CMake автоматически найдёт стандартные компиляторы `cc` и `c++` из `PATH`.
+
+#### 2. Установить CMake 3.30+ и Qt 6.11
+
+Системный Qt в Ubuntu обычно старее 6.11, поэтому Qt 6.11 устанавливается отдельно в домашний каталог и не заменяет системные пакеты.
+
+```bash
+python3 -m venv ~/.venvs/gvis-tools
+source ~/.venvs/gvis-tools/bin/activate
+pip install --upgrade pip
+pip install "cmake>=3.30" aqtinstall
+
+aqt install-qt linux desktop 6.11.0 linux_gcc_64 --outputdir ~/Qt
+```
+
+Активированное окружение предоставляет команды `cmake` и `aqt` до закрытия терминала. Если выбрана другая версия Qt 6.11.x, замените `6.11.0` в командах и пути ниже. Qt 6.10 и старее не поддерживаются.
+
+#### 3. Сконфигурировать проект
+
+```bash
+export QT_ROOT=~/Qt/6.11.0/gcc_64
+export GVIS_BUILD_DIR=~/gvis-build
+
+cmake \
+    -S . \
+    -B "$GVIS_BUILD_DIR" \
+    -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_PREFIX_PATH="$QT_ROOT"
+```
+
+При успешной конфигурации CMake обнаружит OpenMP, FreeType, MPI, X11, Qt 6.11 и VTK. Предупреждение о CUPS не является ошибкой, если конфигурация завершилась успешно.
+
+#### 4. Собрать все цели
+
+```bash
+cmake --build "$GVIS_BUILD_DIR"
+```
+
+Ninja самостоятельно подбирает число параллельных задач. Исполняемые файлы находятся в `$GVIS_BUILD_DIR/Release/bin`.
+
+#### 5. Собрать отдельную цель
+
+```bash
+# Основное приложение
+cmake --build "$GVIS_BUILD_DIR" --target GViS
+
+# Стресс-тест SPH-визуализации
+cmake --build "$GVIS_BUILD_DIR" --target StressTestVisualizeSPHData
+```
+
+Список целей можно вывести командой:
+
+```bash
+cmake --build "$GVIS_BUILD_DIR" --target help
+```
+
+#### 6. Запустить
+
+Qt из этой инструкции установлен в `~/Qt`, то есть вне стандартных путей Linux-загрузчика. Поэтому перед запуском в текущем терминале нужно указать расположение библиотек и плагинов:
+
+```bash
+export LD_LIBRARY_PATH="$QT_ROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export QT_PLUGIN_PATH="$QT_ROOT/plugins"
+
+"$GVIS_BUILD_DIR/Release/bin/GViS"
+```
+
+Если Qt 6.11 установлен системно и уже доступен загрузчику, эти переменные обычно не нужны. Для зарегистрированного в `QT_ROOT` локального Qt можно один раз добавить путь библиотек в системную конфигурацию:
+
+```bash
+echo "$QT_ROOT/lib" | sudo tee /etc/ld.so.conf.d/gvis-qt.conf
+sudo ldconfig
+```
+
+Эта настройка заменяет необходимость в `LD_LIBRARY_PATH`, но `QT_PLUGIN_PATH` может по-прежнему потребоваться для поиска Qt-плагинов.
+
+Пример запуска стресс-теста:
+
+```bash
+"$GVIS_BUILD_DIR/Release/bin/StressTestVisualizeSPHData" \
+    ~/gvis-data/OneFileSequence \
+    --width 1920 --height 1080
+```
+
+Проверить использование аппаратного OpenGL можно так:
+
+```bash
+glxinfo -B | grep -E 'OpenGL renderer|Accelerated'
+```
+
+`llvmpipe` в выводе означает программный CPU-рендеринг и непригоден для GPU-бенчмарка.
+
+### Build a Single Target
+
+After the project is configured, build only the required target with `--target`:
+
+```bash
+# Main graphical application
+cmake --build build --target GViS
+
+# SPH visualization stress test
+cmake --build build --target StressTestVisualizeSPHData
+```
+
+List all available targets:
+
+```bash
+cmake --build build --target help
 ```
 
 ---
