@@ -17,6 +17,31 @@
 
 namespace GViS::Visualize::Views::View3D {
 
+namespace {
+
+using RenderLayerEntry = std::pair<QUuid, std::shared_ptr<Visualize::IOpenGLRenderLayer>>;
+
+QList<RenderLayerEntry>
+orderedRenderLayers(const QMap<QUuid, std::shared_ptr<Visualize::IOpenGLRenderLayer>>& layers) {
+    QList<RenderLayerEntry> orderedLayers;
+    orderedLayers.reserve(layers.size());
+    for (auto it = layers.cbegin(); it != layers.cend(); ++it)
+        orderedLayers.append({it.key(), it.value()});
+
+    std::stable_sort(orderedLayers.begin(),
+                     orderedLayers.end(),
+                     [](const RenderLayerEntry& left, const RenderLayerEntry& right) {
+                         const auto leftSettings  = left.second->getSettings();
+                         const auto rightSettings = right.second->getSettings();
+                         const int  leftZOrder    = leftSettings ? leftSettings->zOrder() : 0;
+                         const int  rightZOrder   = rightSettings ? rightSettings->zOrder() : 0;
+                         return leftZOrder < rightZOrder;
+                     });
+    return orderedLayers;
+}
+
+} // namespace
+
 GLViewport::GLViewport(View3DSettings* settings, QWidget* parent)
     : QOpenGLWidget(parent), m_settings(settings) {
     if (!m_settings) {
@@ -321,17 +346,18 @@ void GLViewport::paintGL() {
 
     m_gridRenderer.render(this, ctx, m_settings->grid());
 
-    for (auto it = m_layers.constBegin(); it != m_layers.constEnd(); ++it) {
-        if (!it.value()->isVisible())
+    const auto layers = orderedRenderLayers(m_layers);
+    for (const auto& [layerId, layer] : layers) {
+        if (!layer->isVisible())
             continue;
 
-        it.value()->render(this, ctx);
+        layer->render(this, ctx);
 
         // уведомляем внешние подписчики (colorbar) о том, что у этого слоя
         // могли поменяться визуальные параметры (диапазон авто-калибруется
         // некоторыми рендерерами прямо внутри render(), например SPHRendererLayer) —
         // colorbar сам решает, нужно ли ему перечитать rangeMin/rangeMax/colorMapId
-        emit layerVisualsChanged(it.key());
+        emit layerVisualsChanged(layerId);
     }
     m_axisRenderer.render(this, ctx, m_settings->axis(), m_axisExtent);
 }
