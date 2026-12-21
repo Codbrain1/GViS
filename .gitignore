@@ -12,5 +12,7 @@ listing_rospatent.txt
 ToListing.py
 /coverage/
 /build-coverage/
+/installer/packages/*/data/
+/installer/GViS-Setup.exe
 /Sandbox/Data/
 /Sandbox/Data/*

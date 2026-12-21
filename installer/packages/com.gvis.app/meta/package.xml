@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package>
+    <DisplayName>GViS Visualization Tool</DisplayName>
+    <Description>Визуализатор астрофизических данных</Description>
+    <Name>com.gvis.app</Name>
+    <Version>1.4.0</Version>
+    <ReleaseDate>2026-12-22</ReleaseDate>
+    <Default>true</Default>
+    <Essential>true</Essential>
+    <Translations>
+        <Translation>en.qm</Translation>
+        <Translation>ru.qm</Translation>
+    </Translations>
+</Package>

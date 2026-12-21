@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Installer>
+    <Name>GViS</Name>
+    <Version>1.4.0</Version>
+    <Title>Установка GViS</Title>
+    <Publisher>GViS Team</Publisher>
+    <TargetDir>@ApplicationsDir@/GViS</TargetDir>
+    <StartMenuDir>GViS</StartMenuDir>
+    <WizardStyle>Modern</WizardStyle>
+    <StyleSheet>style.qss</StyleSheet>
+    <ControlScript>controlscript.qs</ControlScript>
+</Installer>

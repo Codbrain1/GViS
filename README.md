@@ -18,6 +18,12 @@
 
 **GViS** (*Galaxy Visualizer*) is a native C++20/Qt 6/OpenGL desktop application engineered for interactive 3D exploration and physical analysis of large-scale astrophysical N-body and **Smoothed Particle Hydrodynamics (SPH)** simulations.
 
+### Версия 1.4
+
+После удаления VTK размер установочного файла сократился с 62 до 24 МБ.
+
+Для установки текущей версии требуется около 77,8 МБ свободного места. После удаления VTK этот объём уменьшился с 321 МБ до 77,8 МБ.
+
 Unlike script-based plotting libraries in Python (`matplotlib`, `yt`) that render static frames via code, **GViS** provides real-time interactive visualization powered by kernel splatting, physical weight normalization, and logarithmic transfer functions directly on the GPU via a custom multi-pass OpenGL 3.3 Core pipeline—allowing researchers to rotate, slice, and animate multi-million-particle galaxy evolutions on the fly.
 
 <p align="center">
