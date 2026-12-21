@@ -89,7 +89,7 @@ GViS/
 - **Compiler:** C++23 compatible compiler (GCC 13+, Clang 16+)
 - **Qt:** Qt 6.11+ (`Core`, `Gui`, `Widgets`, `OpenGL`, `OpenGLWidgets`, `Concurrent`, `PrintSupport`)
 - **Build System:** CMake 3.30+
-- **Dependencies:** VTK (PointData/DataSet containers), QCustomPlot, OpenGL 3.3+ capable GPU
+- **Dependencies:** QCustomPlot, OpenGL 3.3+ capable GPU
 
 ### Build Instructions
 
@@ -120,11 +120,8 @@ sudo apt install -y \
     build-essential git ninja-build pkg-config \
     python3 python3-venv python3-pip \
     libgl1-mesa-dev libegl1-mesa-dev libx11-dev \
-    libfreetype6-dev libopenmpi-dev openmpi-bin \
-    libvtk9-dev mesa-utils
+    libfreetype6-dev libopenmpi-dev openmpi-bin mesa-utils
 ```
-
-Пакет `libvtk9-dev` устанавливает VTK и его зависимости. CMake автоматически найдёт стандартные компиляторы `cc` и `c++` из `PATH`.
 
 #### 2. Установить CMake 3.30+ и Qt 6.11
 
@@ -155,7 +152,7 @@ cmake \
     -DCMAKE_PREFIX_PATH="$QT_ROOT"
 ```
 
-При успешной конфигурации CMake обнаружит OpenMP, FreeType, MPI, X11, Qt 6.11 и VTK. Предупреждение о CUPS не является ошибкой, если конфигурация завершилась успешно.
+При успешной конфигурации CMake обнаружит OpenMP, FreeType, MPI, X11 и Qt 6.11. Предупреждение о CUPS не является ошибкой, если конфигурация завершилась успешно.
 
 #### 4. Собрать все цели
 
@@ -269,7 +266,7 @@ cmake --build build --target help
 
 ## 🗺️ Roadmap
 
-- [ ] Complete removal of legacy VTK data containers in favor of a zero-copy native `ParticleDataset` buffer.
+- [x] Replace legacy external data containers with the native zero-copy particle data model.
 - [ ] Per-particle adaptive smoothing length ($h_i = \eta (m_i / \rho_i)^{1/3}$) in the SPH vertex shader.
 - [ ] Out-of-the-box ASCII/CSV and HDF5 readers for *GADGET-4*, *IllustrisTNG*, and *SWIFT* snapshots.
 - [ ] Direct FFmpeg / `QOpenGLWidget::grabFramebuffer()` MP4 video export pipeline.

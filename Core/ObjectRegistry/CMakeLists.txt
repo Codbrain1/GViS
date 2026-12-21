@@ -14,6 +14,7 @@ target_link_libraries(ObjectRegistry PUBLIC
 project_config
 Qt6::Core
 GViS::Physics
-VTK::CommonDataModel
 )
-add_subdirectory(Testing)
+if(ENABLE_TESTS)
+    add_subdirectory(Testing)
+endif()

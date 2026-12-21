@@ -70,7 +70,7 @@ class OBJECTREGISTRY_EXPORT ObjectRegistry : public QObject {
     std::shared_ptr<Experiment> findExperimentByName(const QString& name) const;
 
 
-    void updateNodeData(const QUuid& id, vtkSmartPointer<vtkDataSet> dataSet, double timestamp);
+    void updateNodeData(const QUuid& id, std::shared_ptr<IO::DataSet> dataSet, double timestamp);
 
     Q_INVOKABLE QList<std::shared_ptr<DataNode>> getAllNodes() {
         return m_nodes.values();

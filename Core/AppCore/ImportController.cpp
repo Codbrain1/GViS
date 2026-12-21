@@ -97,7 +97,7 @@ void ImportController::importExperiment(const QStringList&          filePaths,
 
 void ImportController::removeNodeObject(const QUuid& id) {
     // Контроллер занимается только структурами данных.
-    // ViewController поймает этот сигнал реактивно и зачистит VTK слои в окнах.
+    // ViewController поймает этот сигнал реактивно и очистит слои в окнах.
     m_objectRegistry->removeObject(id);
     emit markSessionDirty();
 }

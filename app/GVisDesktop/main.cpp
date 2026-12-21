@@ -6,16 +6,13 @@
 #include <QLocale> //заголовок включающий класс конвертации чисел и их строковых предсталений на различные языки
 #include <QMainWindow>
 #include <QPushButton>
+#include <QSurfaceFormat>
 #include <QTextStream>
 #include <QTranslator> //заголовок класса для перевода на различные языки
 #include <QVBoxLayout>
 #include <QtGlobal>
 #include <qloggingcategory.h>
 #include <qmainwindow.h>
-#include <vtkAutoInit.h>
-#include <vtkInteractionStyleModule.h>
-#include <vtkOutputWindow.h>
-#include <vtkType.h>
 #include "Logger/Logger.h"
 #include "UI/Home/MainWindow.h"
 
@@ -37,7 +34,6 @@ int main(int argc, char* argv[]) {
     }
     // --------------------------------------------
 
-    // QSurfaceFormat::setDefaultFormat(QVTKOpenGLNativeWidget::defaultFormat());
     QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
 
     fmt.setAlphaBufferSize(16);

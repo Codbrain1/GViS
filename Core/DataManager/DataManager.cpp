@@ -7,8 +7,6 @@
 #include <qtmetamacros.h>
 #include <qtypes.h>
 #include <quuid.h>
-#include <vtkMultiBlockDataSet.h>
-#include <vtkSmartPointer.h>
 #include "IO/ReaderFactory.h"
 #include <algorithm>
 #include <memory>

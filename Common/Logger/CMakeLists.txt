@@ -1,4 +1,6 @@
-add_subdirectory(Testing)
+if(ENABLE_TESTS)
+    add_subdirectory(Testing)
+endif()
 add_library(Logger STATIC)
 target_sources(Logger PRIVATE
         PRIVATE Logger.h

@@ -26,15 +26,11 @@ endif()
 #=========== Настройки для виндовс ==============
 if(WIN32) 
     set(QT_DIR "C:/Qt/6.11.1/mingw_64")
-    set(VTK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/extern/vtk9.5-dll")
     set(CMAKE_PREFIX_PATH 
         ${QT_DIR}
-        ${VTK_DIR}/lib/cmake/vtk-9.5
     )
     # Отключение Vulkan
     set(QT_NO_VULKAN ON)
-    set(CMAKE_CXX_COMPILER "C:/Qt/Tools/mingw1310_64/bin/g++.exe")
-    set(CMAKE_C_COMPILER "C:/Qt/Tools/mingw1310_64/bin/gcc.exe")
 endif()
 
 
@@ -54,21 +50,13 @@ endif()
 # LinguistTools - модуль с переводами
 find_package(Qt6 REQUIRED COMPONENTS 
             Core 
+            Concurrent
             Gui 
             Widgets 
             OpenGL
             OpenGLWidgets
             LinguistTools
             )
-find_package(VTK REQUIRED COMPONENTS
-    CommonCore
-    CommonDataModel
-    CommonColor
-    IOOggTheora
-    InteractionStyle
-    FiltersPoints
-)
-
 # автоматическая генерация для qt
 #------------------------------------
 set(CMAKE_AUTOMOC ON) # создает moc_*.cpp из .h c Q_Object
@@ -104,7 +92,7 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/${OUTPUT_SUBDIR}/lib)
 if(ENABLE_TESTS)
     message("-- Test Enabled")
     enable_testing()
-    include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Tests.cmake)
+    include(${CMAKE_CURRENT_SOURCE_DIR}/CMAKE/Tests.cmake)
 endif()
 
 add_subdirectory(app/GViSDesktop)
@@ -119,7 +107,6 @@ add_subdirectory(Visualize)
 add_subdirectory(Session)
 add_subdirectory(UI)
 # add_subdirectory(Charting) [[deprecated]]
-add_subdirectory(Sandbox)
 add_subdirectory(extern/QCustomPlot)
 
 include(GNUInstallDirs)

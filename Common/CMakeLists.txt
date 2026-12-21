@@ -33,8 +33,6 @@ target_link_libraries(CommonMetaObjects PUBLIC
     Qt6::Core
     Qt6::Gui
     Qt6::Concurrent
-    VTK::CommonCore
-    VTK::CommonDataModel
 )
 
 add_library(GViS::CommonMetaObjects ALIAS CommonMetaObjects)

@@ -18,4 +18,6 @@ target_link_libraries(LayerManager PUBLIC
             GViS::Common
             Qt6::Core
 ) 
-add_subdirectory(Testing)
+if(ENABLE_TESTS)
+    add_subdirectory(Testing)
+endif()

@@ -11,7 +11,6 @@ BIN/BINReader.cpp
 )
 # IO_GRD
 # IO_HDF5
-# IO_VTK
 target_sources(IO PUBLIC
             ReaderFactory.cpp
             ReaderFactory.h
@@ -30,4 +29,6 @@ target_link_libraries(IO PUBLIC
         OpenMP::OpenMP_CXX
 )
 
-add_subdirectory(BIN/Testing)
+if(ENABLE_TESTS)
+    add_subdirectory(BIN/Testing)
+endif()

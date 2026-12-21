@@ -23,18 +23,6 @@ public:
   virtual Layers::RenderLayerType type() const = 0;
 };
 
-// Интерфейс исключительно для VTK
-// TODO deprecated, удалить после перехода на OpenGL
-// class IVtkRenderLayer : public IRenderLayer
-// {
-// public:
-//   virtual vtkSmartPointer<vtkProp> getVtkProp() = 0;
-//   virtual vtkSmartPointer<vtkScalarBarActor> getScalarBar() const = 0;
-//   virtual void attachInteractor(vtkRenderWindowInteractor *interactor) = 0;
-//   virtual void detachInteractor() = 0;
-//   virtual void updateColorsForContrast(double contrast) = 0;
-// };
-// Интерфейс исключительно для OpenGL — новая ветка, зеркало IVtkRenderLayer
 class IOpenGLRenderLayer : public IRenderLayer
 {
 public:

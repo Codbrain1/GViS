@@ -115,7 +115,7 @@ void VideoExportManager::processReadyFrames() {
         emit progressUpdated(m_framesRendered, m_totalFramesToRender);
 
         // 4. ОЧИСТКА ПАМЯТИ: В этот момент result выходит из области видимости,
-        // счетчик vtkSmartPointer падает до 0, и тяжелые гигабайты памяти очищаются.
+        // Общий указатель освобождает тяжелые данные после удаления последней ссылки.
     }
 
     // Проверка на завершение

@@ -176,7 +176,7 @@ std::shared_ptr<DataNode> ObjectRegistry::getOrLoadNodeData(const QUuid& id) {
     }
 
     // Если данных в ОЗУ нет — читаем с диска
-    qCInfo(LogCore) << "LRU Cache: Lazy loading heavy VTK data for" << node->label;
+    qCInfo(LogCore) << "LRU Cache: Lazy loading data for" << node->label;
     emit dataLoadRequested(id);
     return node;
 }
@@ -296,7 +296,9 @@ std::shared_ptr<Experiment> ObjectRegistry::findExperimentByName(const QString& 
     return nullptr;
 }
 
-void ObjectRegistry::updateNodeData(const QUuid& id, vtkSmartPointer<vtkDataSet> dataSet, double timestamp) {
+void ObjectRegistry::updateNodeData(const QUuid& id,
+                                    std::shared_ptr<IO::DataSet> dataSet,
+                                    double timestamp) {
     auto node = m_nodes.value(id);
     if (!node)
         return;
@@ -359,7 +361,7 @@ void ObjectRegistry::touchNodeInMemory(const QUuid& id) {
         auto  oldestNode = m_nodes.value(oldestId);
 
         if (oldestNode && oldestNode->data != nullptr) {
-            oldestNode->data = nullptr; // Освобождаем память VTK
+            oldestNode->data = nullptr; // Освобождаем память набора данных
             qCInfo(LogCore) << "LRU Cache: Evicted data for node" << oldestNode->label;
 
             // Оповещаем UI, что статус памяти изменился

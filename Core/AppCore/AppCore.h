@@ -4,7 +4,6 @@
 #include <qobject.h>
 #include <qtmetamacros.h>
 #include <quuid.h>
-#include <vtkRenderWindow.h>
 #include "Models/DataTreeModel/DataTreeModel.h"
 #include "ProjectController.h"
 #include "Structures/SessionStructures.h"

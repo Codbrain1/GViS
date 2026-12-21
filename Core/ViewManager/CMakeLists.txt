@@ -15,4 +15,6 @@ target_link_libraries(ViewManager PUBLIC
             Qt6::Core
             GViS::VisualizeViews
 )   
-add_subdirectory(Testing)
+if(ENABLE_TESTS)
+    add_subdirectory(Testing)
+endif()

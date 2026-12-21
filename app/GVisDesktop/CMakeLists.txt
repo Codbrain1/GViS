@@ -40,18 +40,7 @@ target_link_libraries(GViS PRIVATE
             Qt6::Gui
             # Qt6::Quick
             # Qt6::Qml
-            VTK::GUISupportQt
-            VTK::CommonColor
-            VTK::ImagingHybrid 
-            VTK::RenderingVolumeOpenGL2
-            VTK::RenderingOpenGL2
-            VTK::InteractionStyle
             OpenMP::OpenMP_CXX
-)
-# Генерация макросов инициализации фабрик
-vtk_module_autoinit(
-    TARGETS GViS
-    MODULES ${VTK_LIBRARIES}
 )
 
 if(WIN32) # на виндовс только gui
@@ -59,15 +48,6 @@ if(WIN32) # на виндовс только gui
         WIN32_EXECUTABLE TRUE
     )
     target_sources(GViS PRIVATE ${PROJECT_SOURCE_DIR}/app/resources/app_icon.rc)
-    get_filename_component(VTK_INSTALL_DIR "${VTK_DIR}/../../.." ABSOLUTE)
-    set(VTK_BIN_DIR "${VTK_INSTALL_DIR}/bin")
-
-    add_custom_command(TARGET GViS POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory 
-    "${VTK_BIN_DIR}" 
-    "$<TARGET_FILE_DIR:GViS>"
-    COMMENT "Copying VTK binaries..."
-    )
     add_custom_command(TARGET GViS POST_BUILD
     COMMAND ${QT_DIR}/bin/windeployqt.exe
     --compiler-runtime

@@ -9,8 +9,6 @@
 #include <qtypes.h>
 #include <qurl.h>
 #include <quuid.h>
-#include <vtkMultiBlockDataSet.h>
-#include <vtkSmartPointer.h>
 #include "IO/ReadResult.h"
 #include "Structures/ObjectRegistryStructures.h"
 
@@ -34,7 +32,7 @@ class DataManager : public QObject {
     /**
      * @brief чтение одного файла
      * создает объект ридера и читает файл в отдельном потоке,
-     * Сигнал: dataReady(vtkSmartPointer<vtkDataSet>)
+     * Сигнал: fileReady(ReadResult result)
      */
     QUuid importDataAsync(const QString&        path,
                           const IO::ReadScheme& scheme,
@@ -47,7 +45,7 @@ class DataManager : public QObject {
     QUuid importBatchDataAsync(const QList<IO::BatchTask>& tasks,
                                IO::ImportRole              role = IO::ImportRole::ProjectData);
     /**
-     * @brief Асинхронно читает только заголовки файлов, не создавая VTK-данные.
+     * @brief Асинхронно читает только заголовки файлов, не создавая наборы данных.
      */
     QUuid importBatchMetadataAsync(const QList<IO::BatchTask>& tasks,
                                    IO::ImportRole              role = IO::ImportRole::ProjectData);
@@ -71,8 +69,6 @@ class DataManager : public QObject {
     void fileReadFailed(const QUuid& taskId, IO::ReadResult result, IO::ImportRole role);
     void metadataReady(const QUuid& taskId, IO::MetadataResult result, IO::ImportRole role);
     void metadataReadFailed(const QUuid& taskId, IO::MetadataResult result, IO::ImportRole role);
-    // void snapShotReady(vtkSmartPointer<vtkMultiBlockDataSet> data, const QString& name);
-
     void errorOccured(const QString& mes);
 
   private:

@@ -89,7 +89,6 @@ IncludeCategories:
     Priority:        2
   - Regex:           '^<Q'
     Priority:        3
-  - Regex:           '^<vtk'
     Priority:        4
   - Regex:           '.*'
     Priority:        5

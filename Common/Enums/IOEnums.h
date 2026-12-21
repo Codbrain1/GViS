@@ -21,6 +21,14 @@ enum class FilePolicy
   ForceStandart // обычное чтение через стандартные QFile
 };
 
+enum class FieldType
+{
+  Float64,
+  Float32,
+  Int32
+};
+Q_ENUM_NS(FieldType)
+
 enum class FileFormat
 {
   BIN,  // специфичный бинарный формат

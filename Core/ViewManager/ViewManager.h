@@ -6,7 +6,6 @@
 #include <qobject.h>
 #include <qtmetamacros.h>
 #include <quuid.h>
-#include <vtkRenderWindow.h>
 #include "viewmanager_export.h"
 #include <map>
 #include <memory>

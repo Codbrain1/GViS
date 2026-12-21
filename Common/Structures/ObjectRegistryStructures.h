@@ -1,6 +1,7 @@
 #pragma once
 #include "Common/Enums/IOEnums.h"
 #include "Common/Enums/VisualizeBaseEnums.h"
+#include "Common/Structures/DataSet.h"
 #include <QMap>
 #include <QObject>
 #include <QPair>
@@ -9,8 +10,6 @@
 #include <qtmetamacros.h>
 #include <qtypes.h>
 #include <quuid.h>
-#include <vtkDataSet.h>
-#include <vtkSmartPointer.h>
 #include "DataNodeMetaData.h"
 #include "PhysicalStructures.h"
 #include "SessionStructures.h"
@@ -18,11 +17,8 @@
 
 
 
-class vtkDataSet;
-
 namespace GViS::Core {
 
-// CRITICAL: полностью избавится от vtk
 struct DataNode {
     Q_GADGET
 
@@ -38,16 +34,16 @@ struct DataNode {
     QString                     label;  // метка для отображения данных в UI
     QString                     path;   // путь к файлу с данными
     Visualize::EntityType       type;   // тип данных для быстрой подстройки визуализации
-    vtkSmartPointer<vtkDataSet> data;   // непосредственно данные
+    std::shared_ptr<IO::DataSet> data;   // непосредственно данные
     GViS::IO::FileFormat        format; // формат файла (бинарный, текстовый и т.д.)
     QUuid                       scheme; // схема для чтения данных, нужна для их восстановления)
 
     DataNodeMetaData stats;
 
-    DataNode(vtkSmartPointer<vtkDataSet> dataSet,
-             const QString&              name,
-             double                      timestamp = 0.0,
-             Visualize::EntityType       t         = Visualize::EntityType::Unknown)
+    DataNode(std::shared_ptr<IO::DataSet> dataSet,
+             const QString&             name,
+             double                     timestamp = 0.0,
+             Visualize::EntityType      t         = Visualize::EntityType::Unknown)
         : id(QUuid::createUuid()), label(name), type(t), data(dataSet) {
         stats.timestamp = timestamp;
     }
