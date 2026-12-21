@@ -1,7 +1,7 @@
 #include "SPHRendererLayer.h"
+#include "Common/Structures/DataSet.h"
 #include "Common/Structures/ObjectRegistryStructures.h"
 #include "Visualize/ColorMapManager/ColorMapTexture.h"
-#include "Visualize/Layers/vtkAdapter.h"
 #include "Physics/DimensionConverter/PhysicalUnits.h"
 #include <algorithm>
 #include <cmath>
@@ -126,13 +126,38 @@ void SPHRendererLayer::uploadBuffers(QOpenGLFunctions_3_3_Core* gl) {
     if (!node || !m_settings)
         return;
 
-    QVector<QVector3D> positions = Visualize::vtkAdapter::extractPositions(node);
-    QVector<float>     scalars;
+    const auto& particleData = node->data->particleData();
+    QVector<QVector3D> positions;
+    std::visit(
+        [&positions](const auto& values) {
+            positions.reserve(static_cast<qsizetype>(values.size()));
+            for (const auto& value : values) {
+                const float z = value.size() == 3 ? static_cast<float>(value[2]) : 0.0f;
+                positions.append(QVector3D(static_cast<float>(value[0]),
+                                           static_cast<float>(value[1]),
+                                           z));
+            }
+        },
+        particleData.getPositions());
+
+    QVector<float> scalars;
     auto               normMode = SPHPointsLayerSettings::NormalizationMode::Unknown;
 
     if (!m_settings->colorByField().isEmpty()) {
-        scalars  = Visualize::vtkAdapter::extractScalarField(node, m_settings->colorByField());
-        normMode = vtkAdapter::fieldNormolized(node, m_settings->colorByField());
+        if (const auto* field = particleData.getField(m_settings->colorByField())) {
+            std::visit(
+                [&scalars](const auto& values) {
+                    scalars.reserve(static_cast<qsizetype>(values.size()));
+                    for (const auto value : values)
+                        scalars.append(static_cast<float>(value));
+                },
+                *field);
+        }
+        const QString& fieldName = m_settings->colorByField();
+        if (fieldName == "Mass")
+            normMode = SPHPointsLayerSettings::NormalizationMode::Extensive;
+        else if (fieldName == "Density" || fieldName == "Energy" || fieldName == "Velocity")
+            normMode = SPHPointsLayerSettings::NormalizationMode::Intensive;
     }
 
     if (positions.isEmpty()) {
@@ -144,10 +169,15 @@ void SPHRendererLayer::uploadBuffers(QOpenGLFunctions_3_3_Core* gl) {
     m_settings->setParticleCount(m_particleCount);
     m_normMode = normMode;
 
-    auto bounds = vtkAdapter::getBounds(node);
-
-    m_boundsMin = bounds.first;
-    m_boundsMax = bounds.second;
+    m_boundsMin = m_boundsMax = positions.first();
+    for (const auto& position : positions) {
+        m_boundsMin.setX(std::min(m_boundsMin.x(), position.x()));
+        m_boundsMin.setY(std::min(m_boundsMin.y(), position.y()));
+        m_boundsMin.setZ(std::min(m_boundsMin.z(), position.z()));
+        m_boundsMax.setX(std::max(m_boundsMax.x(), position.x()));
+        m_boundsMax.setY(std::max(m_boundsMax.y(), position.y()));
+        m_boundsMax.setZ(std::max(m_boundsMax.z(), position.z()));
+    }
     m_hasBounds = true;
 
     m_vaoParticles.bind();
@@ -329,9 +359,27 @@ void SPHRendererLayer::computeBounds() {
     if (!data || !data->isLoaded()) {
         return;
     }
-    auto res    = vtkAdapter::getBounds(data);
-    m_boundsMin = res.first;
-    m_boundsMax = res.second;
+    const auto& positions = data->data->particleData().getPositions();
+    std::visit(
+        [this](const auto& values) {
+            if (values.empty())
+                return;
+            m_boundsMin = m_boundsMax = QVector3D(static_cast<float>(values[0][0]),
+                                                  static_cast<float>(values[0][1]),
+                                                  values[0].size() == 3
+                                                      ? static_cast<float>(values[0][2])
+                                                      : 0.0f);
+            for (const auto& value : values) {
+                const float z = value.size() == 3 ? static_cast<float>(value[2]) : 0.0f;
+                m_boundsMin.setX(std::min(m_boundsMin.x(), static_cast<float>(value[0])));
+                m_boundsMin.setY(std::min(m_boundsMin.y(), static_cast<float>(value[1])));
+                m_boundsMin.setZ(std::min(m_boundsMin.z(), z));
+                m_boundsMax.setX(std::max(m_boundsMax.x(), static_cast<float>(value[0])));
+                m_boundsMax.setY(std::max(m_boundsMax.y(), static_cast<float>(value[1])));
+                m_boundsMax.setZ(std::max(m_boundsMax.z(), z));
+            }
+        },
+        positions);
     m_hasBounds = true;
 }
 

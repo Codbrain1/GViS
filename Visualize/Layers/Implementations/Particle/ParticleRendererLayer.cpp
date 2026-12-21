@@ -1,8 +1,8 @@
 
 #include "ParticleRendererLayer.h"
+#include "Common/Structures/DataSet.h"
 #include "Common/Structures/RenderContext.h"
 #include "Visualize/ColorMapManager/ColorMapTexture.h"
-#include "Visualize/Layers/vtkAdapter.h"
 #include <algorithm>
 
 namespace GViS::Visualize::Layers {
@@ -112,13 +112,34 @@ void ParticleRendererLayer::uploadBuffersIfDirty(QOpenGLFunctions_3_3_Core* gl) 
     if (!m_dirty)
         return;
     auto node = m_dataNode.lock();
-    if (!node)
+    if (!node || !node->data)
         return;
 
-    QVector<QVector3D> positions = Visualize::vtkAdapter::extractPositions(node);
-    QVector<float>     scalars;
+    const auto& particleData = node->data->particleData();
+    QVector<QVector3D> positions;
+    std::visit(
+        [&positions](const auto& values) {
+            positions.reserve(static_cast<qsizetype>(values.size()));
+            for (const auto& value : values) {
+                const float z = value.size() == 3 ? static_cast<float>(value[2]) : 0.0f;
+                positions.append(QVector3D(static_cast<float>(value[0]),
+                                           static_cast<float>(value[1]),
+                                           z));
+            }
+        },
+        particleData.getPositions());
+
+    QVector<float> scalars;
     if (m_settings && !m_settings->colorByField().isEmpty()) {
-        scalars = Visualize::vtkAdapter::extractScalarField(node, m_settings->colorByField());
+        if (const auto* field = particleData.getField(m_settings->colorByField())) {
+            std::visit(
+                [&scalars](const auto& values) {
+                    scalars.reserve(static_cast<qsizetype>(values.size()));
+                    for (const auto value : values)
+                        scalars.append(static_cast<float>(value));
+                },
+                *field);
+        }
     } else {
         scalars = QVector<float>();
     }

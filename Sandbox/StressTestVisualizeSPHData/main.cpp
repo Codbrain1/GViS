@@ -19,8 +19,6 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QTextStream>
-#include <vtkPolyData.h>
-#include <vtkSmartPointer.h>
 
 #include <algorithm>
 #include <memory>
@@ -380,20 +378,19 @@ int main(int argc, char* argv[]) {
             continue;
         }
 
-        auto* polyData = vtkPolyData::SafeDownCast(readResult.data);
-        if (!polyData || !polyData->GetPoints() ||
-            polyData->GetPoints()->GetNumberOfPoints() == 0) {
+        if (!readResult.data || readResult.data->particleData().particleCount() == 0) {
             output << file.fileName() << ": no particle positions\n";
             continue;
         }
-        const qlonglong particleCount = polyData->GetPoints()->GetNumberOfPoints();
+        const qlonglong particleCount = static_cast<qlonglong>(
+            readResult.data->particleData().particleCount());
         if (particleCount < minParticles ||
             (maxParticles >= 0 && particleCount > maxParticles)) {
             continue;
         }
 
         const auto dataNode =
-            std::make_shared<GViS::Core::DataNode>(vtkSmartPointer<vtkDataSet>(polyData),
+            std::make_shared<GViS::Core::DataNode>(readResult.data,
                                                    file.fileName(),
                                                    0.0,
                                                    GViS::Visualize::EntityType::DarkMatter);

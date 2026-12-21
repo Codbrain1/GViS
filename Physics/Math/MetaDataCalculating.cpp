@@ -1,32 +1,65 @@
 #include "MetaDataCalculating.h"
-#include <vtkDataArray.h>
-#include <vtkPointData.h>
+#include <algorithm>
+#include <limits>
 
 namespace GViS::Physics::Math {
-GViS::Core::DataNodeMetaData calculateMetaData(vtkSmartPointer<vtkDataSet> dataSet,
-                                               double                      timestamp) {
+GViS::Core::DataNodeMetaData calculateMetaData(
+    const std::shared_ptr<GViS::IO::DataSet>& dataSet, double timestamp) {
     GViS::Core::DataNodeMetaData stats;
+    stats.timestamp = timestamp;
+    stats.cellCount = 0;
+    stats.pointCount = 0;
+    std::fill(std::begin(stats.bounds), std::end(stats.bounds), 0.0);
 
     if (dataSet) {
-        dataSet->GetBounds(stats.bounds);
-        stats.pointCount = dataSet->GetNumberOfPoints();
-        stats.cellCount  = dataSet->GetNumberOfCells();
+        const auto& particles = dataSet->particleData();
+        stats.pointCount = static_cast<qint64>(particles.particleCount());
 
-        stats.center[0] = (stats.bounds[0] + stats.bounds[1]) / 2.0;
-        stats.center[1] = (stats.bounds[2] + stats.bounds[3]) / 2.0;
-        stats.center[2] = (stats.bounds[4] + stats.bounds[5]) / 2.0;
+        if (stats.pointCount > 0) {
+            std::fill(std::begin(stats.bounds), std::end(stats.bounds),
+                      std::numeric_limits<double>::max());
+            stats.bounds[1] = stats.bounds[3] = stats.bounds[5] =
+                std::numeric_limits<double>::lowest();
 
-        stats.timestamp  = timestamp;
-        vtkPointData* pd = dataSet->GetPointData();
-        if (pd) {
-            for (int i = 0; i < pd->GetNumberOfArrays(); ++i) {
-                auto array = pd->GetArray(i);
-                if (array) {
-                    double range[2];
-                    array->GetRange(range);
-                    stats.scalarRanges.insert(array->GetName(), {range[0], range[1]});
-                }
-            }
+            std::visit(
+                [&stats](const auto& positions) {
+                    for (const auto& position : positions) {
+                        stats.bounds[0] = std::min(stats.bounds[0], static_cast<double>(position[0]));
+                        stats.bounds[1] = std::max(stats.bounds[1], static_cast<double>(position[0]));
+                        stats.bounds[2] = std::min(stats.bounds[2], static_cast<double>(position[1]));
+                        stats.bounds[3] = std::max(stats.bounds[3], static_cast<double>(position[1]));
+                        if (position.size() == 3) {
+                            stats.bounds[4] =
+                                std::min(stats.bounds[4], static_cast<double>(position[2]));
+                            stats.bounds[5] =
+                                std::max(stats.bounds[5], static_cast<double>(position[2]));
+                        } else {
+                            stats.bounds[4] = 0.0;
+                            stats.bounds[5] = 0.0;
+                        }
+                    }
+                },
+                particles.getPositions());
+
+            stats.center[0] = (stats.bounds[0] + stats.bounds[1]) / 2.0;
+            stats.center[1] = (stats.bounds[2] + stats.bounds[3]) / 2.0;
+            stats.center[2] = (stats.bounds[4] + stats.bounds[5]) / 2.0;
+        }
+
+        for (const auto& fieldName : particles.getFields()) {
+            const auto* field = particles.getField(fieldName);
+            if (!field)
+                continue;
+
+            const auto range = std::visit(
+                [](const auto& values) -> QPair<double, double> {
+                    if (values.empty())
+                        return {0.0, 0.0};
+                    const auto [minIt, maxIt] = std::minmax_element(values.cbegin(), values.cend());
+                    return {static_cast<double>(*minIt), static_cast<double>(*maxIt)};
+                },
+                *field);
+            stats.scalarRanges.insert(fieldName, range);
         }
     }
     return stats;

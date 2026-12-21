@@ -5,7 +5,6 @@
 #include <QMainWindow>
 #include <QObject>
 #include <QPushButton>
-#include <QVTKOpenGLNativeWidget.h>
 #include <QWidget>
 #include <qcontainerfwd.h>
 #include <qdockwidget.h>
@@ -15,8 +14,6 @@
 #include <qobject.h>
 #include <qpushbutton.h>
 #include <qtmetamacros.h>
-#include <vtkDataSetAttributes.h>
-#include <vtkType.h>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {

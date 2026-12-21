@@ -1,7 +1,5 @@
 #include <QVariantMap>
 #include <QtTest>
-#include <vtkPoints.h>
-#include <vtkPolyData.h>
 
 #include "Common/Structures/ObjectRegistryStructures.h"
 #include "Common/Structures/SessionStructures.h"
@@ -144,10 +142,7 @@ class TestLayerManagerSerializer : public QObject {
 
   private:
     static std::shared_ptr<DataNode> makeNode() {
-        auto data   = vtkSmartPointer<vtkPolyData>::New();
-        auto points = vtkSmartPointer<vtkPoints>::New();
-        points->InsertNextPoint(0.0, 0.0, 0.0);
-        data->SetPoints(points);
+        auto data = std::make_shared<GViS::IO::DataSet>();
         return std::make_shared<DataNode>(data, "Test node");
     }
 };

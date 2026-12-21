@@ -2,12 +2,8 @@
 #include <QtTest>
 #include <memory>
 
-// VTK включает для создания тестовых данных
 #include <qsignalspy.h>
 #include <qtestcase.h>
-#include <vtkPoints.h>
-#include <vtkPolyData.h>
-#include <vtkSmartPointer.h>
 
 // Твои заголовки
 #include "Common/Structures/ObjectRegistryStructures.h" // Путь к файлу с DataNode
@@ -27,8 +23,7 @@ class TestRemovalNode : public QObject {
 
     // Тест 3: Удаление
     void testRemovalNode_Success() {
-        auto  polyData = vtkSmartPointer<vtkPolyData>::New();
-        auto  node     = std::make_shared<DataNode>(polyData, "DeleteMe");
+        auto  node     = std::make_shared<DataNode>(std::make_shared<GViS::IO::DataSet>(), "DeleteMe");
         QUuid id       = node->id;
         m_registry->registerNode(node);
 
@@ -56,8 +51,8 @@ class TestRemovalNode : public QObject {
         auto experiment     = std::make_shared<Experiment>("Experiment");
         auto firstSnapshot  = std::make_shared<Snapshot>("First", 1.0);
         auto secondSnapshot = std::make_shared<Snapshot>("Second", 2.0);
-        auto firstNode      = std::make_shared<DataNode>(vtkSmartPointer<vtkPolyData>::New(), "First node");
-        auto secondNode     = std::make_shared<DataNode>(vtkSmartPointer<vtkPolyData>::New(), "Second node");
+        auto firstNode      = std::make_shared<DataNode>(std::make_shared<GViS::IO::DataSet>(), "First node");
+        auto secondNode     = std::make_shared<DataNode>(std::make_shared<GViS::IO::DataSet>(), "Second node");
         firstSnapshot->addComponent(firstNode);
         secondSnapshot->addComponent(secondNode);
         experiment->addSnapshot(firstSnapshot);
@@ -82,8 +77,8 @@ class TestRemovalNode : public QObject {
         auto experiment        = std::make_shared<Experiment>("Experiment");
         auto removableSnapshot = std::make_shared<Snapshot>("Remove", 1.0);
         auto retainedSnapshot  = std::make_shared<Snapshot>("Keep", 2.0);
-        auto removableNode     = std::make_shared<DataNode>(vtkSmartPointer<vtkPolyData>::New(), "Remove node");
-        auto retainedNode      = std::make_shared<DataNode>(vtkSmartPointer<vtkPolyData>::New(), "Keep node");
+        auto removableNode     = std::make_shared<DataNode>(std::make_shared<GViS::IO::DataSet>(), "Remove node");
+        auto retainedNode      = std::make_shared<DataNode>(std::make_shared<GViS::IO::DataSet>(), "Keep node");
         removableSnapshot->addComponent(removableNode);
         retainedSnapshot->addComponent(retainedNode);
         experiment->addSnapshot(removableSnapshot);

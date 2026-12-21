@@ -24,7 +24,6 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QToolButton>
-#include <QVTKOpenGLNativeWidget.h>
 #include <QWidgetAction>
 #include <memory>
 #include <qaction.h>
@@ -44,8 +43,6 @@
 #include <qsharedpointer.h>
 #include <qtoolbutton.h>
 #include <quuid.h>
-#include <vtkDataSetAttributes.h>
-#include <vtkType.h>
 
 namespace GViS::UI {
 MainWindow::MainWindow(Core::AppCore* app, QWidget* parent)

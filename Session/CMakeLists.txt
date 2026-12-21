@@ -1,4 +1,6 @@
-add_subdirectory(Testing)
+if(ENABLE_TESTS)
+    add_subdirectory(Testing)
+endif()
 add_library(Session STATIC)
 add_library(GViS::Session ALIAS Session)
 target_sources(Session PRIVATE 

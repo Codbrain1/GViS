@@ -1,7 +1,5 @@
 #include <QSignalSpy>
 #include <QtTest>
-#include <vtkPolyData.h>
-
 #include "Core/AppCore/VideoController.h"
 #include "Core/AppCore/ViewController.h"
 #include "Core/LayerManager/LayerManager.h"
@@ -29,7 +27,7 @@ class TestVideoViewController : public QObject {
     }
 
     void testViewAndLayerLifecycle() {
-        auto node = std::make_shared<DataNode>(vtkSmartPointer<vtkPolyData>::New(), "Node");
+        auto node = std::make_shared<DataNode>(std::make_shared<GViS::IO::DataSet>(), "Node");
         registry->registerNode(node);
         QSignalSpy  created(viewController.get(), &ViewController::viewCreated);
         QSignalSpy  removed(viewController.get(), &ViewController::viewRemoved);
@@ -66,9 +64,9 @@ class TestVideoViewController : public QObject {
         auto firstSnapshot = std::make_shared<Snapshot>("First", 1.0);
         auto lastSnapshot  = std::make_shared<Snapshot>("Last", 2.0);
         auto firstNode =
-            std::make_shared<DataNode>(vtkSmartPointer<vtkPolyData>::New(), "First", 1.0);
+            std::make_shared<DataNode>(std::make_shared<GViS::IO::DataSet>(), "First", 1.0);
         auto lastNode =
-            std::make_shared<DataNode>(vtkSmartPointer<vtkPolyData>::New(), "Last", 2.0);
+            std::make_shared<DataNode>(std::make_shared<GViS::IO::DataSet>(), "Last", 2.0);
         firstNode->type = GViS::Visualize::EntityType::Gas;
         lastNode->type  = GViS::Visualize::EntityType::Gas;
         firstSnapshot->addComponent(firstNode);
@@ -117,8 +115,8 @@ class TestVideoViewController : public QObject {
         auto experiment = std::make_shared<Experiment>("Experiment");
         auto early      = std::make_shared<Snapshot>("Early", 1.0);
         auto late       = std::make_shared<Snapshot>("Late", 5.0);
-        auto first = std::make_shared<DataNode>(vtkSmartPointer<vtkPolyData>::New(), "First", 1.0);
-        auto last  = std::make_shared<DataNode>(vtkSmartPointer<vtkPolyData>::New(), "Last", 5.0);
+        auto first = std::make_shared<DataNode>(std::make_shared<GViS::IO::DataSet>(), "First", 1.0);
+        auto last  = std::make_shared<DataNode>(std::make_shared<GViS::IO::DataSet>(), "Last", 5.0);
         auto unloaded  = std::make_shared<DataNode>(nullptr, "Unloaded", 5.0);
         first->type    = GViS::Visualize::EntityType::Gas;
         last->type     = GViS::Visualize::EntityType::Gas;

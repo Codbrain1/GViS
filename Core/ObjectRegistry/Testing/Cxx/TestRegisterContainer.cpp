@@ -2,12 +2,8 @@
 #include <QtTest>
 #include <memory>
 
-// VTK включает для создания тестовых данных
 #include <qsignalspy.h>
 #include <qtestcase.h>
-#include <vtkPoints.h>
-#include <vtkPolyData.h>
-#include <vtkSmartPointer.h>
 
 // Твои заголовки
 #include "Common/Structures/ObjectRegistryStructures.h" // Путь к файлу с DataNode

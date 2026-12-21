@@ -1,32 +1,8 @@
 #include "BINReader.h"
 #include "Common/Logger/Logger.h"
-#include <QByteArray>
 #include <QDataStream>
-#include <QFile>
-#include <qassert.h>
-#include <qbytearrayview.h>
-#include <qcontainerfwd.h>
-#include <qdebug.h>
-#include <qendian.h>
-#include <qfileinfo.h>
-#include <qlist.h>
-#include <qlogging.h>
-#include <qloggingcategory.h>
-#include <qobject.h>
-#include <qsharedpointer.h>
-#include <qstringview.h>
-#include <qtypes.h>
-#include <vtkAbstractArray.h>
-#include <vtkCell.h>
-#include <vtkDataArray.h>
-#include <vtkDoubleArray.h>
-#include <vtkFloatArray.h>
-#include <vtkIntArray.h>
-#include <vtkPointData.h>
-#include <vtkPoints.h>
-#include <vtkPolyData.h>
-#include <vtkType.h>
-#include <cstddef>
+#include <QFileInfo>
+#include <algorithm>
 #include <limits>
 #include <variant>
 
@@ -34,63 +10,50 @@ namespace GViS::IO {
 BINReader::~BINReader() = default;
 
 ReadResult BINReader::read(const QString& path, const ReadScheme& scheme) const {
-    // >---------------   1. ===== Валидация данных =====   ---------------<
-    if (!path.endsWith(".bin")) {
-        qCCritical(LogIO) << "BinReader requires .bin file format: " + path;
+    if (!path.endsWith(".bin", Qt::CaseInsensitive))
         return {nullptr,
                 path,
                 "BinReader requires .bin file format: " + path,
-                0,
-                0,
+                0.0,
+                0.0,
                 FileFormat::BIN,
                 scheme,
                 ReadStatus::InvalidFormat};
-    }
-    // открываем файл
+
     QFile file(path);
-    auto  isValid = validate(file, scheme); // проверяем что переданная структура файла валидна
-    if (!isValid) {
+    if (!validate(file, scheme))
         return {nullptr,
                 path,
                 "Unsupported file structure: " + path,
-                0,
-                0,
+                0.0,
+                0.0,
                 FileFormat::BIN,
                 scheme,
                 ReadStatus::InvalidFileStructure};
-    }
-    const auto& config = std::get<ColumnScheme>(scheme);
-    if (!file.open(QIODevice::ReadOnly)) {
-        qCCritical(LogIO) << "file " << file.fileName() << "is not Open!";
+
+    if (!file.open(QIODevice::ReadOnly))
         return {nullptr,
                 path,
                 "Could not open file: " + path,
-                0,
-                0,
+                0.0,
+                0.0,
                 FileFormat::BIN,
                 scheme,
                 ReadStatus::FileNotFound};
-    }
-    // обработка заголовка
-    if (config.headerOffsetBytes > 0) {
-        if (!file.seek(config.headerOffsetBytes)) { // пропуск незначимых данных
-            qCCritical(LogIO) << "BinReader requires file header: NumParticles, time "
-                                 "(int,double)[realHeaderOffset]"
-                              << config.headerOffsetBytes;
-            return {nullptr,
-                    path,
-                    "Could not read file header: " + path,
-                    0,
-                    0,
-                    FileFormat::BIN,
-                    scheme,
-                    ReadStatus::InvalidFileStructure};
-        }
-    }
 
-    // >---------------   2. ===== Чтение заголовка =====   ---------------<
+    const auto& config = std::get<ColumnScheme>(scheme);
+    if (config.headerOffsetBytes > 0 && !file.seek(config.headerOffsetBytes))
+        return {nullptr,
+                path,
+                "Could not read file header: " + path,
+                0.0,
+                0.0,
+                FileFormat::BIN,
+                scheme,
+                ReadStatus::InvalidFileStructure};
+
     const auto metadata = readHeader(file, path, scheme);
-    if (!metadata.isSuccess()) {
+    if (!metadata.isSuccess())
         return {nullptr,
                 metadata.path,
                 metadata.errMessage,
@@ -99,153 +62,124 @@ ReadResult BINReader::read(const QString& path, const ReadScheme& scheme) const 
                 metadata.format,
                 metadata.scheme,
                 metadata.status};
-    }
-    const int    N         = static_cast<int>(metadata.pointCount);
-    const double timestamp = metadata.timestamp;
 
-    // >---------------   3. ===== Подготовка контекста файла =====   ---------------<
-    // Рассчет занимаемой памяти для одной частицы
-    size_t particleSize = 0;
-    for (const auto& col : config.columnsPolicy) {
-        size_t colSize = 0;
-        switch (col.vtkDataType) {
-            case VTK_DOUBLE:
-                colSize = sizeof(double);
+    const int N            = static_cast<int>(metadata.pointCount);
+    size_t    particleSize = 0;
+    for (const auto& column : config.columnsPolicy) {
+        size_t typeSize = 0;
+        switch (column.dataType) {
+            case FieldType::Float64:
+                typeSize = sizeof(double);
                 break;
-            case VTK_FLOAT: {
-                colSize = sizeof(float);
+            case FieldType::Float32:
+                typeSize = sizeof(float);
                 break;
-            }
-            case VTK_INT: {
-                colSize = sizeof(int);
+            case FieldType::Int32:
+                typeSize = sizeof(int);
                 break;
-            }
-            default: {
-                Q_ASSERT(false);
+            default:
                 return {nullptr,
                         path,
-                        "should never be called",
-                        0,
-                        0,
+                        "Unsupported column type: " + column.name,
+                        0.0,
+                        0.0,
                         FileFormat::BIN,
                         scheme,
-                        ReadStatus::UnknownError};
-            }
+                        ReadStatus::InvalidFileStructure};
         }
-        // Используем numberOfComponents для учета всех компонент (не только координат)
-        colSize *= col.numberOfComponents;
-        particleSize += colSize;
+        particleSize += typeSize * static_cast<size_t>(column.numberOfComponents);
     }
-    qCDebug(LogIO) << "ParticleSize calculation: total=" << particleSize << "bytes for"
-                   << config.columnsPolicy.size() << "columns";
-    qint64 dataStart = config.headerOffsetBytes + sizeof(int) + sizeof(double);
-    // подготавливем vtk примитивы
-    ReadContext context{vtkSmartPointer<vtkPolyData>::New(),
-                        vtkSmartPointer<vtkPoints>::New(),
-                        {}, // будет проинициализирован в prepareVTK
-                        config,
-                        N,
-                        dataStart,
-                        particleSize};
 
-    // >---------------   4. ===== Валидация данных =====   ---------------<
-    auto isPrerape = prepareVTK(context);
-    if (!isPrerape)
+    const qint64 dataStart = config.headerOffsetBytes + sizeof(int) + sizeof(double);
+    ReadContext  context{std::vector<ParticleData::Vec3d>(static_cast<size_t>(N)),
+                         {},
+                         config,
+                         N,
+                         dataStart,
+                         particleSize};
+    if (!prepareData(context))
         return {nullptr,
                 path,
-                "vtk couldn't create data structures",
-                0,
-                0,
+                "Could not create DataSet fields: " + path,
+                0.0,
+                0.0,
                 FileFormat::BIN,
                 scheme,
-                ReadStatus::UnknownError};
+                ReadStatus::InvalidFileStructure};
 
-    // >---------------   5. ===== Выбор политики чтения =====   ---------------<
-    bool UseMap = false;
-    if (m_policy == FilePolicy::ForceMapped ||
-        (m_policy == FilePolicy::Auto && file.size() >= 100 * 1024 * 1024))
-        UseMap = true;
+    const qint64 expectedDataSize = static_cast<qint64>(N) * particleSize;
+    if (file.size() - context.dataStartPos != expectedDataSize)
+        return {nullptr,
+                path,
+                "Error file size: " + path,
+                0.0,
+                0.0,
+                FileFormat::BIN,
+                scheme,
+                ReadStatus::InvalidFileStructure};
+
+    bool useMap  = m_policy == FilePolicy::ForceMapped ||
+                   (m_policy == FilePolicy::Auto && file.size() >= 100 * 1024 * 1024);
     bool success = false;
-
-    // проверка размера файла
-    qint64 expectedDataSize = static_cast<qint64>(context.N) * particleSize;
-    if (file.size() - context.dataStartPos != expectedDataSize) {
-        qCCritical(LogIO) << "File size differs from expected for " << context.N << " particles";
-        return {nullptr,
-                path,
-                "Error file size:" + path,
-                0,
-                0,
-                FileFormat::BIN,
-                scheme,
-                ReadStatus::UnknownError};
-    }
-
-    // >---------------   6. ===== Чтение файлов =====   ---------------<
-    if (UseMap) {
-        // проецирование в виртуальную память
+    if (useMap) {
         success = readMmap(file, context, expectedDataSize);
         if (!success) {
-            qCWarning(LogIO) << "Mmaping file into virtual memory failed/unsupported. Falling back "
-                                "to standart read";
-            file.seek(context.dataStartPos);
-            success = readStream(file, context);
+            qCWarning(LogIO) << "Mapping failed; falling back to standard read";
+            if (!file.seek(context.dataStartPos))
+                success = false;
+            else
+                success = readStream(file, context);
         }
-
     } else {
-        // обычное потоковое чтение
         success = readStream(file, context);
     }
-    if (!success) {
-        qCCritical(LogIO) << "Failed read file: " << file.fileName();
+
+    if (!success)
         return {nullptr,
                 path,
                 "Failed read file: " + path,
-                0,
-                0,
+                0.0,
+                0.0,
                 FileFormat::BIN,
                 scheme,
                 ReadStatus::UnknownError};
-    }
-    context.polyData->SetPoints(context.points);
-    auto pd = context.polyData->GetPointData();
-    for (auto arr : context.attributArrays) { // добавляем атрибуты
-        pd->AddArray(arr);
-    }
-    // TODO:: исправить задание ролей по умолчанию
-    //  задаем роли
-    for (const auto& col : config.columnsPolicy) {
-        if (col.vtkAttributeRole != -1) {
-            vtkAbstractArray* arr = pd->GetAbstractArray(col.name.toStdString().c_str());
-            if (arr) {
-                if (pd->GetAttribute(col.vtkAttributeRole) == nullptr) {
-                    pd->SetAttribute(arr, col.vtkAttributeRole);
-                }
-                // вывод для отладки
-                //  for (int k = 0; k < context.polyData->GetPointData()->GetNumberOfArrays(); ++k)
-                //  {
-                //      qCDebug(LogIO) << context.polyData->GetPointData()->GetArrayName(k);
-                //  }
-                //  qCDebug(LogIO) << "end";
-            }
-        }
+
+    auto  data      = std::make_shared<DataSet>();
+    auto& particles = data->particleData();
+    if (!particles.setPositions(std::move(context.positions)))
+        return {nullptr,
+                path,
+                "Could not set particle positions: " + path,
+                0.0,
+                0.0,
+                FileFormat::BIN,
+                scheme,
+                ReadStatus::UnknownError};
+
+    for (auto it = context.fields.cbegin(); it != context.fields.cend(); ++it) {
+        if (!particles.addField(it.key(), it.value()))
+            return {nullptr,
+                    path,
+                    "Could not add field: " + it.key(),
+                    0.0,
+                    0.0,
+                    FileFormat::BIN,
+                    scheme,
+                    ReadStatus::UnknownError};
     }
 
-    createCells(context);
-    IO::ReadResult res;
-    res.data       = context.polyData;
-    res.path       = path;
-    res.errMessage = "";
-    res.timestamp  = timestamp;
-    res.pointCount = N;
-    res.status     = ReadStatus::Succes;
-    res.format     = FileFormat::BIN;
-    res.scheme     = scheme;
-    return res;
+    return {data,
+            path,
+            {},
+            metadata.timestamp,
+            metadata.pointCount,
+            FileFormat::BIN,
+            scheme,
+            ReadStatus::Succes};
 }
 
 MetadataResult BINReader::readMetadata(const QString& path, const ReadScheme& scheme) const {
-    if (!path.endsWith(".bin", Qt::CaseInsensitive)) {
+    if (!path.endsWith(".bin", Qt::CaseInsensitive))
         return {path,
                 "BinReader requires .bin file format: " + path,
                 0.0,
@@ -253,10 +187,9 @@ MetadataResult BINReader::readMetadata(const QString& path, const ReadScheme& sc
                 FileFormat::BIN,
                 scheme,
                 ReadStatus::InvalidFormat};
-    }
 
     QFile file(path);
-    if (!validate(file, scheme)) {
+    if (!validate(file, scheme))
         return {path,
                 "Unsupported file structure: " + path,
                 0.0,
@@ -264,8 +197,7 @@ MetadataResult BINReader::readMetadata(const QString& path, const ReadScheme& sc
                 FileFormat::BIN,
                 scheme,
                 ReadStatus::InvalidFileStructure};
-    }
-    if (!file.open(QIODevice::ReadOnly)) {
+    if (!file.open(QIODevice::ReadOnly))
         return {path,
                 "Could not open file: " + path,
                 0.0,
@@ -273,10 +205,9 @@ MetadataResult BINReader::readMetadata(const QString& path, const ReadScheme& sc
                 FileFormat::BIN,
                 scheme,
                 ReadStatus::FileNotFound};
-    }
 
     const auto& config = std::get<ColumnScheme>(scheme);
-    if (config.headerOffsetBytes > 0 && !file.seek(config.headerOffsetBytes)) {
+    if (config.headerOffsetBytes > 0 && !file.seek(config.headerOffsetBytes))
         return {path,
                 "Could not read file header: " + path,
                 0.0,
@@ -284,23 +215,19 @@ MetadataResult BINReader::readMetadata(const QString& path, const ReadScheme& sc
                 FileFormat::BIN,
                 scheme,
                 ReadStatus::InvalidFileStructure};
-    }
     return readHeader(file, path, scheme);
 }
 
-MetadataResult BINReader::readHeader(QFile&              file,
-                                     const QString&       path,
-                                     const ReadScheme& scheme) const {
+MetadataResult
+BINReader::readHeader(QFile& file, const QString& path, const ReadScheme& scheme) const {
     QDataStream headerStream(&file);
     headerStream.setByteOrder(QDataStream::LittleEndian);
     headerStream.setFloatingPointPrecision(QDataStream::DoublePrecision);
 
     int    particleCount = 0;
     double timestamp     = 0.0;
-    headerStream >> particleCount;
-    headerStream >> timestamp;
-    if (headerStream.status() != QDataStream::Ok || particleCount <= 0) {
-        qCWarning(LogIO) << "Incorrect number of particles:" << particleCount << "in" << path;
+    headerStream >> particleCount >> timestamp;
+    if (headerStream.status() != QDataStream::Ok || particleCount <= 0)
         return {path,
                 "Incorrect number of particles in file " + path,
                 0.0,
@@ -308,10 +235,7 @@ MetadataResult BINReader::readHeader(QFile&              file,
                 FileFormat::BIN,
                 scheme,
                 ReadStatus::InvalidFileStructure};
-    }
 
-    qCDebug(LogIO) << "Reading N =" << particleCount << "; timestamp =" << timestamp
-                   << "in File:" << file.fileName();
     return {path,
             {},
             timestamp,
@@ -323,406 +247,127 @@ MetadataResult BINReader::readHeader(QFile&              file,
 
 bool BINReader::validate(const QFile& file, const ReadScheme& scheme) const {
     if (!std::holds_alternative<ColumnScheme>(scheme)) {
-        qCritical(LogIO) << "BinReader requires ComlumnScheme! file:" << file.fileName();
+        qCCritical(LogIO) << "BinReader requires ColumnScheme; file:" << file.fileName();
         return false;
     }
+
     const auto& config         = std::get<ColumnScheme>(scheme);
     bool        hasCoordinates = false;
-    for (const auto& col : config.columnsPolicy) {
-        if (col.isCoordinate) {
-            if (hasCoordinates || col.numberOfComponents != 3)
+    for (const auto& column : config.columnsPolicy) {
+        if (column.name.isEmpty() || column.numberOfComponents < 1)
+            return false;
+        if (column.isCoordinate) {
+            if (hasCoordinates || column.numberOfComponents != 3)
                 return false;
             hasCoordinates = true;
-        }
-        if (col.vtkDataType != VTK_DOUBLE && col.vtkDataType != VTK_FLOAT &&
-            col.vtkDataType != VTK_INT) {
-            qCCritical(LogIO) << "Unsuported type in column: " << col.name;
+        } else if (column.numberOfComponents != 1) {
+            qCCritical(LogIO) << "Only scalar fields are supported by DataSet:" << column.name;
             return false;
         }
-        if (col.name.isEmpty()) {
-            qCCritical(LogIO) << "Column name is empty!";
+        if (column.dataType != FieldType::Float64 && column.dataType != FieldType::Float32 &&
+            column.dataType != FieldType::Int32)
             return false;
-        }
-        if (col.numberOfComponents < 1) {
-            qCCritical(LogIO) << "Number of Components can't less one!";
-            return false;
-        }
     }
     return hasCoordinates;
 }
 
-bool BINReader::prepareVTK(BINReader::ReadContext& context) const {
-    context.points->SetDataTypeToDouble();        // задаем double для координат
-    context.points->SetNumberOfPoints(context.N); // задаем общее число точек
-
-    // Список атрибутов: Создаем массивы на основе types из columnsPolicy
-    // Также запоминаем роли для установки активных атрибутов (Scalars, Vectors и т.д.)
-    for (const auto& col : context.config.columnsPolicy) {
-        if (col.isCoordinate)
+bool BINReader::prepareData(ReadContext& context) const {
+    for (const auto& column : context.config.columnsPolicy) {
+        if (column.isCoordinate)
             continue;
-        vtkSmartPointer<vtkAbstractArray> array;
-        switch (col.vtkDataType) {
-            case VTK_DOUBLE: {
-                auto doubleArray = vtkSmartPointer<vtkDoubleArray>::New();
-                doubleArray->SetNumberOfComponents(col.numberOfComponents);
-                doubleArray->SetNumberOfTuples(context.N);
-                array = doubleArray;
+        if (context.fields.contains(column.name))
+            return false;
+
+        switch (column.dataType) {
+            case FieldType::Float64:
+                context.fields.insert(column.name, std::vector<double>(context.N));
                 break;
-            }
-            case VTK_FLOAT: {
-                auto doubleArray = vtkSmartPointer<vtkFloatArray>::New();
-                doubleArray->SetNumberOfComponents(col.numberOfComponents);
-                doubleArray->SetNumberOfTuples(context.N);
-                array = doubleArray;
+            case FieldType::Float32:
+                context.fields.insert(column.name, std::vector<float>(context.N));
                 break;
-            }
-            case VTK_INT: {
-                auto intArray = vtkSmartPointer<vtkIntArray>::New();
-                intArray->SetNumberOfComponents(col.numberOfComponents);
-                intArray->SetNumberOfTuples(context.N);
-                array = intArray;
+            case FieldType::Int32:
+                context.fields.insert(column.name, std::vector<int>(context.N));
                 break;
-            }
-            default: {
-                Q_ASSERT(false);
+            default:
                 return false;
-            }
-        }
-        if (array) {
-            array->SetName(col.name.toStdString().c_str());
-            context.attributArrays.append(array);
         }
     }
     return true;
 }
 
-QList<BINReader::ParserFunc> BINReader::generateParsers(const ReadContext& context,
-                                                        double*            rawPointsPtr) const {
-    QList<ParserFunc> parsers;
-    int               attrrArrayIndex = 0;
-    for (const auto& col : context.config.columnsPolicy) {
-        if (col.isCoordinate) {
-            switch (col.vtkDataType) { // ПАРСЕР координат
-                case VTK_DOUBLE: {
-                    parsers.append([rawPointsPtr](const uchar* ptr, int i) {
-                        const double* src = reinterpret_cast<const double*>(ptr);
-                        double*       dst = rawPointsPtr + (3 * i);
-                        for (int c = 0; c < 3; ++c) {
-                            dst[c] = qFromLittleEndian(src[c]);
-                        }
-                        return ptr + sizeof(double) * 3;
-                    });
-                    break;
-                }
-                case VTK_FLOAT: {
-                    parsers.append([rawPointsPtr](const uchar* ptr, int i) {
-                        const float* src = reinterpret_cast<const float*>(ptr);
-                        double*      dst = rawPointsPtr + (3 * i);
-                        for (int c = 0; c < 3; ++c) {
-                            dst[c] = static_cast<double>(qFromLittleEndian(src[c]));
-                        }
-                        return ptr + sizeof(float) * 3;
-                    });
-                    break;
-                }
-                default:
-                    Q_ASSERT(false);
-                    return QList<BINReader::ParserFunc>();
-            }
-        } else {
-            vtkAbstractArray* arr = context.attributArrays[attrrArrayIndex++];
-            switch (col.vtkDataType) {
-                case VTK_DOUBLE: {
-                    vtkDoubleArray* doubleArr = vtkDoubleArray::SafeDownCast(arr);
-                    parsers.append(
-                        [nComp = col.numberOfComponents, doubleArr](const uchar* ptr, int i) {
-                            const double* src = reinterpret_cast<const double*>(ptr);
-                            double        buffer[16]; // Запас для компонент (обычно их < 9)
-                            for (int k = 0; k < nComp; ++k) {
-                                buffer[k] = qFromLittleEndian(src[k]);
-                            }
-                            doubleArr->SetTypedTuple(i, buffer);
-                            return ptr + sizeof(double) * nComp;
-                        });
-                    break;
-                }
-                case VTK_FLOAT: {
-                    vtkFloatArray* floatArr = vtkFloatArray::SafeDownCast(arr);
-                    parsers.append(
-                        [nComp = col.numberOfComponents, floatArr](const uchar* ptr, int i) {
-                            const float* src = reinterpret_cast<const float*>(ptr);
-                            float        buffer[16]; // Запас для компонент (обычно их < 9)
-                            for (int k = 0; k < nComp; ++k) {
-                                buffer[k] = qFromLittleEndian(src[k]);
-                            }
-                            floatArr->SetTypedTuple(i, buffer);
-                            return ptr + sizeof(float) * nComp;
-                        });
-                    break;
-                }
-                case VTK_INT: {
-                    vtkIntArray* intArr = vtkIntArray::SafeDownCast(arr);
-                    parsers.append(
-                        [nComp = col.numberOfComponents, intArr](const uchar* ptr, int i) {
-                            const int* src = reinterpret_cast<const int*>(ptr);
-                            int        buffer[16]; // Запас для компонент (обычно их < 9)
-                            for (int k = 0; k < nComp; ++k) {
-                                buffer[k] = qFromLittleEndian(src[k]);
-                            }
-                            intArr->SetTypedTuple(i, buffer);
-                            return ptr + sizeof(int) * nComp;
-                        });
-                    break;
-                }
-                default:
-                    Q_ASSERT(false);
-                    return QList<BINReader::ParserFunc>();
-            }
-        }
-    }
-    return parsers;
+double* BINReader::rawPoints(ReadContext& context) {
+    auto& positions = std::get<std::vector<ParticleData::Vec3d>>(context.positions);
+    return positions.empty() ? nullptr : positions.front().data();
 }
 
-bool BINReader::readColumnMmap(const uchar*         columnPtr,
-                               int                  N,
-                               const ColumnMapping& col,
-                               double*              rawPointsPtr,
-                               vtkAbstractArray*    attributArrayPtr) const {
-    int nComp = col.numberOfComponents;
-    if (col.isCoordinate) { // Координаты
-        switch (col.vtkDataType) {
-            case VTK_DOUBLE: {
-                const double* src = reinterpret_cast<const double*>(columnPtr);
-                for (int c = 0; c < 3; ++c) {
-                    const double* componentSrc = src + (static_cast<size_t>(c) * N);
-                    double*       dst          = rawPointsPtr + c;
-                    for (int i = 0; i < N; ++i) {
-                        *dst = qFromLittleEndian(componentSrc[i]);
-                        dst += 3;
-                    }
-                }
-                break;
-            }
-            case VTK_FLOAT: {
-                const float* src = reinterpret_cast<const float*>(columnPtr);
-                for (int c = 0; c < 3; ++c) {
-                    const float* componentSrc = src + (static_cast<size_t>(c) * N);
-                    double*      dst          = rawPointsPtr + c;
-                    for (int i = 0; i < N; ++i) {
-                        *dst = static_cast<double>(qFromLittleEndian(componentSrc[i]));
-                        dst += 3;
-                    }
-                }
-                break;
-            }
-            default: {
-                Q_ASSERT(false);
-                return false;
-            }
-        }
-
-    } else if (attributArrayPtr) { // Атрибутивная колонка (скорость, плотность...)
-        switch (col.vtkDataType) {
-            case VTK_DOUBLE: {
-                const double*   src       = reinterpret_cast<const double*>(columnPtr);
-                vtkDoubleArray* doubleArr = vtkDoubleArray::SafeDownCast(attributArrayPtr);
-                double*         dst       = doubleArr->GetPointer(0);
-                for (int c = 0; c < nComp; ++c) {
-                    const double* componentSrc = src + (c * N);
-                    for (int i = 0; i < N; ++i) {
-                        dst[i * nComp + c] =
-                            qFromLittleEndian(componentSrc[i]); // TODO: оптимизировать чтение за
-                                                                // счет инкрементального dst
-                    }
-                }
-                break;
-            }
-            case VTK_FLOAT: {
-                const float*   src      = reinterpret_cast<const float*>(columnPtr);
-                vtkFloatArray* floatArr = vtkFloatArray::SafeDownCast(attributArrayPtr);
-                float*         fst      = floatArr->GetPointer(0);
-                for (int c = 0; c < nComp; ++c) {
-                    const float* componentSrc = src + (c * N);
-                    for (int i = 0; i < N; ++i) {
-                        fst[i * nComp + c] = qFromLittleEndian(componentSrc[i]);
-                    }
-                }
-                break;
-            }
-            case VTK_INT: {
-                const int*   src    = reinterpret_cast<const int*>(columnPtr);
-                vtkIntArray* intArr = vtkIntArray::SafeDownCast(attributArrayPtr);
-                int*         ist    = intArr->GetPointer(0);
-                for (int c = 0; c < nComp; ++c) {
-                    const int* componentSrc = src + (c * N);
-                    for (int i = 0; i < N; ++i) {
-                        ist[i * nComp + c] = qFromLittleEndian(componentSrc[i]);
-                    }
-                }
-                break;
-            }
-            default: {
-                Q_ASSERT(false);
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
-void BINReader::createCells(BINReader::ReadContext& context) const {
-    auto cells = vtkSmartPointer<vtkCellArray>::New();
-#ifdef VTK_VERSION_NUMBER
-#if VTK_VERSION_NUMBER >= 9000000000ULL
-    cells->AllocateEstimate(context.N, 1);
-    for (vtkIdType i = 0; i < context.N; ++i)
-        cells->InsertNextCell(1, &i);
-#else
-    cells->Allocate(context.N);
-    for (vtkIdType i = 0; i < context.N; ++i)
-        cells->InsertNextCell(1, &i);
-#endif
-#else
-    cells->Allocate(context.N);
-    for (vtkIdType i = 0; i < context.N; ++i)
-        cells->InsertNextCell(1, &i);
-#endif
-    context.polyData->SetVerts(cells);
+void* BINReader::fieldData(ReadContext& context, const QString& name) {
+    auto it = context.fields.find(name);
+    if (it == context.fields.end())
+        return nullptr;
+    return std::visit([](auto& values) -> void* { return values.data(); }, it.value());
 }
 
 bool BINReader::readMmap(QFile& file, ReadContext& context, qint64 expectedDataSize) const {
-    // проецируем файл в виртуальную память
     uchar* mappedData = file.map(context.dataStartPos, expectedDataSize);
-    if (!mappedData) {
-        qCCritical(LogIO) << "File " << file.fileName() << " is not mapped into virtual memory";
+    if (!mappedData)
         return false;
-    }
-    vtkDoubleArray* coordArray   = vtkDoubleArray::SafeDownCast(context.points->GetData());
-    double*         rawPointsPtr = coordArray->GetPointer(0);
-    bool            res          = false;
-    if (context.config.isInterleaved) {
-        res = readInterleavedMmap(mappedData, context, rawPointsPtr);
-    } else {
-        res = readNonInterleavedMmap(mappedData, context, rawPointsPtr);
-    }
+
+    double*    rawPointsPtr = rawPoints(context);
+    const bool result       = context.config.isInterleaved
+                                  ? readInterleavedMmap(mappedData, context, rawPointsPtr)
+                                  : readNonInterleavedMmap(mappedData, context, rawPointsPtr);
     file.unmap(mappedData);
-    return res;
+    return result;
 }
 
 bool BINReader::readInterleavedMmap(const uchar* startPtr,
                                     ReadContext& context,
                                     double*      rawPointsPtr) const {
     struct ColumnTarget {
-        int    vtkDataType;
-        int    componentCount;
-        size_t byteOffset;
-        bool   isCoordinate;
+        FieldType type;
+        size_t offset;
+        bool   coordinate;
         void*  data;
     };
 
     QList<ColumnTarget> targets;
-    targets.reserve(context.config.columnsPolicy.size());
-
-    int    attributeIndex = 0;
-    size_t byteOffset     = 0;
+    size_t              offset = 0;
     for (const auto& column : context.config.columnsPolicy) {
-        size_t typeSize = 0;
-        switch (column.vtkDataType) {
-            case VTK_DOUBLE:
-                typeSize = sizeof(double);
-                break;
-            case VTK_FLOAT:
-                typeSize = sizeof(float);
-                break;
-            case VTK_INT:
-                typeSize = sizeof(int);
-                break;
-            default:
-                Q_ASSERT(false);
-                return false;
-        }
-
-        void* destination = nullptr;
-        if (column.isCoordinate) {
-            if (column.vtkDataType != VTK_DOUBLE && column.vtkDataType != VTK_FLOAT)
-                return false;
-            destination = rawPointsPtr;
-        } else {
-            vtkAbstractArray* array = context.attributArrays[attributeIndex++];
-            switch (column.vtkDataType) {
-                case VTK_DOUBLE:
-                    destination = vtkDoubleArray::SafeDownCast(array)->GetPointer(0);
-                    break;
-                case VTK_FLOAT:
-                    destination = vtkFloatArray::SafeDownCast(array)->GetPointer(0);
-                    break;
-                case VTK_INT:
-                    destination = vtkIntArray::SafeDownCast(array)->GetPointer(0);
-                    break;
-                default:
-                    break;
-            }
-        }
-        if (!destination)
+        const size_t typeSize = column.dataType == FieldType::Float64  ? sizeof(double)
+                                : column.dataType == FieldType::Float32 ? sizeof(float)
+                                                                  : sizeof(int);
+        void*        data = column.isCoordinate ? rawPointsPtr : fieldData(context, column.name);
+        if (!data)
             return false;
-
-        targets.append({column.vtkDataType,
-                        column.numberOfComponents,
-                        byteOffset,
-                        column.isCoordinate,
-                        destination});
-        byteOffset += typeSize * static_cast<size_t>(column.numberOfComponents);
+        targets.append({column.dataType, offset, column.isCoordinate, data});
+        offset += typeSize * static_cast<size_t>(column.numberOfComponents);
     }
 
 #pragma omp parallel for if (context.N >= 32768) schedule(static)
     for (int i = 0; i < context.N; ++i) {
-        const uchar* particlePtr = startPtr + static_cast<size_t>(i) * context.particleSize;
-        for (const ColumnTarget& target : targets) {
-            const uchar* sourcePtr = particlePtr + target.byteOffset;
-            if (target.isCoordinate) {
-                double* destination =
-                    static_cast<double*>(target.data) + static_cast<size_t>(i) * 3;
-                if (target.vtkDataType == VTK_DOUBLE) {
-                    const double* source = reinterpret_cast<const double*>(sourcePtr);
-                    for (int component = 0; component < 3; ++component)
-                        destination[component] = qFromLittleEndian(source[component]);
+        const uchar* particle = startPtr + static_cast<size_t>(i) * context.particleSize;
+        for (const auto& target : targets) {
+            const uchar* source = particle + target.offset;
+            if (target.coordinate) {
+                double* destination = static_cast<double*>(target.data) + i * 3;
+                if (target.type == FieldType::Float64) {
+                    const auto* values = reinterpret_cast<const double*>(source);
+                    for (int c = 0; c < 3; ++c)
+                        destination[c] = qFromLittleEndian(values[c]);
                 } else {
-                    const float* source = reinterpret_cast<const float*>(sourcePtr);
-                    for (int component = 0; component < 3; ++component)
-                        destination[component] =
-                            static_cast<double>(qFromLittleEndian(source[component]));
+                    const auto* values = reinterpret_cast<const float*>(source);
+                    for (int c = 0; c < 3; ++c)
+                        destination[c] = static_cast<double>(qFromLittleEndian(values[c]));
                 }
-                continue;
-            }
-
-            switch (target.vtkDataType) {
-                case VTK_DOUBLE: {
-                    const double* source      = reinterpret_cast<const double*>(sourcePtr);
-                    double*       destination = static_cast<double*>(target.data) +
-                                                static_cast<size_t>(i) * target.componentCount;
-                    for (int component = 0; component < target.componentCount; ++component)
-                        destination[component] = qFromLittleEndian(source[component]);
-                    break;
-                }
-                case VTK_FLOAT: {
-                    const float* source      = reinterpret_cast<const float*>(sourcePtr);
-                    float*       destination = static_cast<float*>(target.data) +
-                                               static_cast<size_t>(i) * target.componentCount;
-                    for (int component = 0; component < target.componentCount; ++component)
-                        destination[component] = qFromLittleEndian(source[component]);
-                    break;
-                }
-                case VTK_INT: {
-                    const int* source      = reinterpret_cast<const int*>(sourcePtr);
-                    int*       destination = static_cast<int*>(target.data) +
-                                             static_cast<size_t>(i) * target.componentCount;
-                    for (int component = 0; component < target.componentCount; ++component)
-                        destination[component] = qFromLittleEndian(source[component]);
-                    break;
-                }
-                default:
-                    Q_ASSERT(false);
-                    break;
+            } else if (target.type == FieldType::Float64) {
+                static_cast<double*>(target.data)[i] =
+                    qFromLittleEndian(*reinterpret_cast<const double*>(source));
+            } else if (target.type == FieldType::Float32) {
+                static_cast<float*>(target.data)[i] =
+                    qFromLittleEndian(*reinterpret_cast<const float*>(source));
+            } else {
+                static_cast<int*>(target.data)[i] =
+                    qFromLittleEndian(*reinterpret_cast<const int*>(source));
             }
         }
     }
@@ -732,153 +377,124 @@ bool BINReader::readInterleavedMmap(const uchar* startPtr,
 bool BINReader::readNonInterleavedMmap(const uchar* startPtr,
                                        ReadContext& context,
                                        double*      rawPointsPtr) const {
-    int          attrIndex  = 0;
-    const uchar* currnetPtr = startPtr;
-    for (const auto& col : context.config.columnsPolicy) {
-        size_t column_size;
-        switch (col.vtkDataType) {
-            case VTK_DOUBLE: {
-                column_size = static_cast<size_t>(context.N) * sizeof(double);
-                break;
-            }
-            case VTK_FLOAT: {
-                column_size = static_cast<size_t>(context.N) * sizeof(float);
-                break;
-            }
-            case VTK_INT: {
-                column_size = static_cast<size_t>(context.N) * sizeof(int);
-                break;
-            }
-            default: {
-                Q_ASSERT(false);
-                return false;
-            }
-        }
-        vtkAbstractArray* arr = nullptr;
-        if (!col.isCoordinate) {
-            arr = context.attributArrays[attrIndex++];
-        }
-        bool res = readColumnMmap(currnetPtr, context.N, col, rawPointsPtr, arr);
-        if (!res)
+    const uchar* current = startPtr;
+    for (const auto& column : context.config.columnsPolicy) {
+        const size_t typeSize = column.dataType == FieldType::Float64  ? sizeof(double)
+                                : column.dataType == FieldType::Float32 ? sizeof(float)
+                                                                  : sizeof(int);
+        void*        data     = column.isCoordinate ? static_cast<void*>(rawPointsPtr)
+                                                    : fieldData(context, column.name);
+        if (!data || !readColumnMmap(current, context.N, column, rawPointsPtr, data))
             return false;
-        if (col.isCoordinate)
-            column_size *= 3;
-        currnetPtr += column_size;
+        current += static_cast<size_t>(context.N) * typeSize *
+                   static_cast<size_t>(column.numberOfComponents);
+    }
+    return true;
+}
+
+bool BINReader::readColumnMmap(const uchar*         columnPtr,
+                               int                  N,
+                               const ColumnMapping& col,
+                               double*              rawPointsPtr,
+                               void*                attributeData) const {
+    if (col.isCoordinate) {
+        if (col.dataType == FieldType::Float64) {
+            const auto* source = reinterpret_cast<const double*>(columnPtr);
+            for (int c = 0; c < 3; ++c)
+                for (int i = 0; i < N; ++i)
+                    rawPointsPtr[i * 3 + c] = qFromLittleEndian(source[c * N + i]);
+        } else {
+            const auto* source = reinterpret_cast<const float*>(columnPtr);
+            for (int c = 0; c < 3; ++c)
+                for (int i = 0; i < N; ++i)
+                    rawPointsPtr[i * 3 + c] =
+                        static_cast<double>(qFromLittleEndian(source[c * N + i]));
+        }
+        return true;
+    }
+
+    if (col.dataType == FieldType::Float64) {
+        auto*       destination = static_cast<double*>(attributeData);
+        const auto* source      = reinterpret_cast<const double*>(columnPtr);
+        for (int i = 0; i < N; ++i)
+            destination[i] = qFromLittleEndian(source[i]);
+    } else if (col.dataType == FieldType::Float32) {
+        auto*       destination = static_cast<float*>(attributeData);
+        const auto* source      = reinterpret_cast<const float*>(columnPtr);
+        for (int i = 0; i < N; ++i)
+            destination[i] = qFromLittleEndian(source[i]);
+    } else if (col.dataType == FieldType::Int32) {
+        auto*       destination = static_cast<int*>(attributeData);
+        const auto* source      = reinterpret_cast<const int*>(columnPtr);
+        for (int i = 0; i < N; ++i)
+            destination[i] = qFromLittleEndian(source[i]);
+    } else {
+        return false;
     }
     return true;
 }
 
 bool BINReader::readStream(QFile& file, ReadContext& context) const {
-    vtkDoubleArray* coordArray   = vtkDoubleArray::SafeDownCast(context.points->GetData());
-    double*         rawPointsPtr = coordArray->GetPointer(0);
-    bool            res          = false;
-    if (context.config.isInterleaved) {
-        res = readInterleavedStream(file, context, rawPointsPtr);
-    } else {
-        res = readNonInterleavedStream(file, context, rawPointsPtr);
-    }
-    return res;
+    double* rawPointsPtr = rawPoints(context);
+    return context.config.isInterleaved ? readInterleavedStream(file, context, rawPointsPtr)
+                                        : readNonInterleavedStream(file, context, rawPointsPtr);
 }
 
 bool BINReader::readColumnStream(QFile&               file,
                                  int                  N,
                                  const ColumnMapping& col,
                                  double*              rawPointsPtr,
-                                 vtkAbstractArray*    attributArrayPtr) const {
-    constexpr int CHUNK_SIZE = 1024 * 1024; // 1 MiB
-    QByteArray    buffer(CHUNK_SIZE, 0);
-    char*         bufferPtr = buffer.data();
-    int           nComp     = col.numberOfComponents;
-    size_t        typeSize  = 0;
-    switch (col.vtkDataType) {
-        case VTK_DOUBLE: {
-            typeSize = sizeof(double);
-            break;
-        }
-        case VTK_FLOAT: {
-            typeSize = sizeof(float);
-            break;
-        }
-        case VTK_INT: {
-            typeSize = sizeof(int);
-            break;
-        }
-        default:
-            Q_ASSERT(false);
-            return false;
-    }
-    const int chunkElements = CHUNK_SIZE / typeSize;
-    for (int i = 0; i < nComp; ++i) {
+                                 void*                attributeData) const {
+    constexpr int chunkSize = 1024 * 1024;
+    QByteArray    buffer(chunkSize, 0);
+    const size_t  typeSize      = col.dataType == FieldType::Float64  ? sizeof(double)
+                                  : col.dataType == FieldType::Float32 ? sizeof(float)
+                                                                 : sizeof(int);
+    const int     chunkElements = static_cast<int>(chunkSize / typeSize);
+
+    for (int component = 0; component < col.numberOfComponents; ++component) {
         size_t particlesRead = 0;
         while (particlesRead < static_cast<size_t>(N)) {
-            int toRead      = std::min(static_cast<size_t>(chunkElements),
-                                       static_cast<size_t>(N) - particlesRead);
-            int bytesToRead = toRead * typeSize;
-            if (file.read(bufferPtr, bytesToRead) != bytesToRead) {
-                qCCritical(LogIO) << "Unexpected end of file reading column:" << col.name;
+            const int count = static_cast<int>(
+                std::min<size_t>(chunkElements, static_cast<size_t>(N) - particlesRead));
+            const int bytes = count * static_cast<int>(typeSize);
+            if (file.read(buffer.data(), bytes) != bytes)
+                return false;
+
+            const auto* source = reinterpret_cast<const uchar*>(buffer.constData());
+            if (col.isCoordinate) {
+                if (col.dataType == FieldType::Float64)
+                    processCoordChunk<double>(source,
+                                              rawPointsPtr,
+                                              particlesRead,
+                                              count,
+                                              component);
+                else if (col.dataType == FieldType::Float32)
+                    processCoordChunk<float>(source, rawPointsPtr, particlesRead, count, component);
+                else
+                    return false;
+            } else if (col.dataType == FieldType::Float64) {
+                processAttribChunk<double>(source,
+                                           static_cast<double*>(attributeData),
+                                           particlesRead,
+                                           count,
+                                           component);
+            } else if (col.dataType == FieldType::Float32) {
+                processAttribChunk<float>(source,
+                                          static_cast<float*>(attributeData),
+                                          particlesRead,
+                                          count,
+                                          component);
+            } else if (col.dataType == FieldType::Int32) {
+                processAttribChunk<int>(source,
+                                        static_cast<int*>(attributeData),
+                                        particlesRead,
+                                        count,
+                                        component);
+            } else {
                 return false;
             }
-            const uchar* uBufferPtr = reinterpret_cast<const uchar*>(bufferPtr);
-            if (col.isCoordinate) {
-                switch (col.vtkDataType) {
-                    case VTK_DOUBLE: {
-                        processCoordChunk<double>(uBufferPtr,
-                                                  rawPointsPtr,
-                                                  particlesRead,
-                                                  toRead,
-                                                  i);
-                        break;
-                    }
-                    case VTK_FLOAT: {
-                        processCoordChunk<float>(uBufferPtr,
-                                                 rawPointsPtr,
-                                                 particlesRead,
-                                                 toRead,
-                                                 i);
-                        break;
-                    }
-                    default:
-                        Q_ASSERT(false);
-                        return false;
-                }
-            } else if (attributArrayPtr) {
-                switch (col.vtkDataType) {
-                    case VTK_DOUBLE: {
-                        vtkDoubleArray* arr = vtkDoubleArray::SafeDownCast(attributArrayPtr);
-                        processAttribChunk<double, double>(uBufferPtr,
-                                                           arr->GetPointer(0),
-                                                           particlesRead,
-                                                           toRead,
-                                                           nComp,
-                                                           i);
-                        break;
-                    }
-                    case VTK_FLOAT: {
-                        vtkFloatArray* arr = vtkFloatArray::SafeDownCast(attributArrayPtr);
-                        processAttribChunk<float, float>(uBufferPtr,
-                                                         arr->GetPointer(0),
-                                                         particlesRead,
-                                                         toRead,
-                                                         nComp,
-                                                         i);
-                        break;
-                    }
-                    case VTK_INT: {
-                        vtkIntArray* arr = vtkIntArray::SafeDownCast(attributArrayPtr);
-                        processAttribChunk<int, int>(uBufferPtr,
-                                                     arr->GetPointer(0),
-                                                     particlesRead,
-                                                     toRead,
-                                                     nComp,
-                                                     i);
-                        break;
-                    }
-                    default:
-                        Q_ASSERT(false);
-                        return false;
-                }
-            }
-            particlesRead += toRead;
+            particlesRead += static_cast<size_t>(count);
         }
     }
     return true;
@@ -888,65 +504,23 @@ bool BINReader::readInterleavedStream(QFile&       file,
                                       ReadContext& context,
                                       double*      rawPointsPtr) const {
     struct ColumnTarget {
-        int    vtkDataType;
-        int    componentCount;
-        size_t byteOffset;
-        bool   isCoordinate;
+        FieldType type;
+        size_t offset;
+        bool   coordinate;
         void*  data;
     };
 
     QList<ColumnTarget> targets;
-    targets.reserve(context.config.columnsPolicy.size());
-
-    int    attributeIndex = 0;
-    size_t byteOffset     = 0;
+    size_t              offset = 0;
     for (const auto& column : context.config.columnsPolicy) {
-        size_t typeSize = 0;
-        switch (column.vtkDataType) {
-            case VTK_DOUBLE:
-                typeSize = sizeof(double);
-                break;
-            case VTK_FLOAT:
-                typeSize = sizeof(float);
-                break;
-            case VTK_INT:
-                typeSize = sizeof(int);
-                break;
-            default:
-                Q_ASSERT(false);
-                return false;
-        }
-
-        void* destination = nullptr;
-        if (column.isCoordinate) {
-            if (column.vtkDataType != VTK_DOUBLE && column.vtkDataType != VTK_FLOAT)
-                return false;
-            destination = rawPointsPtr;
-        } else {
-            vtkAbstractArray* array = context.attributArrays[attributeIndex++];
-            switch (column.vtkDataType) {
-                case VTK_DOUBLE:
-                    destination = vtkDoubleArray::SafeDownCast(array)->GetPointer(0);
-                    break;
-                case VTK_FLOAT:
-                    destination = vtkFloatArray::SafeDownCast(array)->GetPointer(0);
-                    break;
-                case VTK_INT:
-                    destination = vtkIntArray::SafeDownCast(array)->GetPointer(0);
-                    break;
-                default:
-                    break;
-            }
-        }
-        if (!destination)
+        const size_t typeSize = column.dataType == FieldType::Float64  ? sizeof(double)
+                                : column.dataType == FieldType::Float32 ? sizeof(float)
+                                                                  : sizeof(int);
+        void*        data = column.isCoordinate ? rawPointsPtr : fieldData(context, column.name);
+        if (!data)
             return false;
-
-        targets.append({column.vtkDataType,
-                        column.numberOfComponents,
-                        byteOffset,
-                        column.isCoordinate,
-                        destination});
-        byteOffset += typeSize * static_cast<size_t>(column.numberOfComponents);
+        targets.append({column.dataType, offset, column.isCoordinate, data});
+        offset += typeSize * static_cast<size_t>(column.numberOfComponents);
     }
 
     const size_t stride = context.particleSize;
@@ -960,65 +534,36 @@ bool BINReader::readInterleavedStream(QFile&       file,
     for (int firstRow = 0; firstRow < context.N;) {
         const int rowsToRead = static_cast<int>(
             std::min<size_t>(rowsPerRead, static_cast<size_t>(context.N - firstRow)));
-        const qint64 bytesToRead = static_cast<qint64>(rowsToRead) * static_cast<qint64>(stride);
-        if (file.read(buffer.data(), bytesToRead) != bytesToRead) {
-            qCCritical(LogIO) << "Unexpected end file at particle " << firstRow;
+        const qint64 bytes = static_cast<qint64>(rowsToRead) * static_cast<qint64>(stride);
+        if (file.read(buffer.data(), bytes) != bytes)
             return false;
-        }
 
-        const uchar* bufferStart = reinterpret_cast<const uchar*>(buffer.constData());
+        const uchar* begin = reinterpret_cast<const uchar*>(buffer.constData());
         for (int row = 0; row < rowsToRead; ++row) {
-            const int    particleIndex = firstRow + row;
-            const uchar* particlePtr   = bufferStart + static_cast<size_t>(row) * stride;
-            for (const ColumnTarget& target : targets) {
-                const uchar* sourcePtr = particlePtr + target.byteOffset;
-                if (target.isCoordinate) {
-                    double* destination =
-                        static_cast<double*>(target.data) + static_cast<size_t>(particleIndex) * 3;
-                    if (target.vtkDataType == VTK_DOUBLE) {
-                        const double* source = reinterpret_cast<const double*>(sourcePtr);
-                        for (int component = 0; component < 3; ++component)
-                            destination[component] = qFromLittleEndian(source[component]);
+            const int    index    = firstRow + row;
+            const uchar* particle = begin + static_cast<size_t>(row) * stride;
+            for (const auto& target : targets) {
+                const uchar* source = particle + target.offset;
+                if (target.coordinate) {
+                    double* destination = static_cast<double*>(target.data) + index * 3;
+                    if (target.type == FieldType::Float64) {
+                        const auto* values = reinterpret_cast<const double*>(source);
+                        for (int c = 0; c < 3; ++c)
+                            destination[c] = qFromLittleEndian(values[c]);
                     } else {
-                        const float* source = reinterpret_cast<const float*>(sourcePtr);
-                        for (int component = 0; component < 3; ++component)
-                            destination[component] =
-                                static_cast<double>(qFromLittleEndian(source[component]));
+                        const auto* values = reinterpret_cast<const float*>(source);
+                        for (int c = 0; c < 3; ++c)
+                            destination[c] = static_cast<double>(qFromLittleEndian(values[c]));
                     }
-                    continue;
-                }
-
-                switch (target.vtkDataType) {
-                    case VTK_DOUBLE: {
-                        const double* source = reinterpret_cast<const double*>(sourcePtr);
-                        double*       destination =
-                            static_cast<double*>(target.data) +
-                            static_cast<size_t>(particleIndex) * target.componentCount;
-                        for (int component = 0; component < target.componentCount; ++component)
-                            destination[component] = qFromLittleEndian(source[component]);
-                        break;
-                    }
-                    case VTK_FLOAT: {
-                        const float* source = reinterpret_cast<const float*>(sourcePtr);
-                        float*       destination =
-                            static_cast<float*>(target.data) +
-                            static_cast<size_t>(particleIndex) * target.componentCount;
-                        for (int component = 0; component < target.componentCount; ++component)
-                            destination[component] = qFromLittleEndian(source[component]);
-                        break;
-                    }
-                    case VTK_INT: {
-                        const int* source = reinterpret_cast<const int*>(sourcePtr);
-                        int*       destination =
-                            static_cast<int*>(target.data) +
-                            static_cast<size_t>(particleIndex) * target.componentCount;
-                        for (int component = 0; component < target.componentCount; ++component)
-                            destination[component] = qFromLittleEndian(source[component]);
-                        break;
-                    }
-                    default:
-                        Q_ASSERT(false);
-                        break;
+                } else if (target.type == FieldType::Float64) {
+                    static_cast<double*>(target.data)[index] =
+                        qFromLittleEndian(*reinterpret_cast<const double*>(source));
+                } else if (target.type == FieldType::Float32) {
+                    static_cast<float*>(target.data)[index] =
+                        qFromLittleEndian(*reinterpret_cast<const float*>(source));
+                } else {
+                    static_cast<int*>(target.data)[index] =
+                        qFromLittleEndian(*reinterpret_cast<const int*>(source));
                 }
             }
         }
@@ -1030,17 +575,12 @@ bool BINReader::readInterleavedStream(QFile&       file,
 bool BINReader::readNonInterleavedStream(QFile&       file,
                                          ReadContext& context,
                                          double*      rawPointsPtr) const {
-    int attrrArrayIndex = 0;
-    for (const auto& col : context.config.columnsPolicy) {
-        vtkAbstractArray* arr = nullptr;
-        if (!col.isCoordinate) {
-            arr = context.attributArrays[attrrArrayIndex++];
-        }
-        auto res = readColumnStream(file, context.N, col, rawPointsPtr, arr);
-        if (!res)
+    for (const auto& column : context.config.columnsPolicy) {
+        void* data = column.isCoordinate ? static_cast<void*>(rawPointsPtr)
+                                         : fieldData(context, column.name);
+        if (!data || !readColumnStream(file, context.N, column, rawPointsPtr, data))
             return false;
     }
     return true;
 }
-
 } // namespace GViS::IO

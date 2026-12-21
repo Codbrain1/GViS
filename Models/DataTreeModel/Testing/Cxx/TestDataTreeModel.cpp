@@ -1,6 +1,4 @@
 #include <QtTest>
-#include <vtkPolyData.h>
-
 #include "Common/Enums/ViewEnums.h"
 #include "Common/Structures/ObjectRegistryStructures.h"
 #include "Core/LayerManager/LayerManager.h"
@@ -83,7 +81,7 @@ class TestDataTreeModel : public QObject {
     void testRefreshesNodeWhenRegistryUpdatesItsData() {
         auto experiment = std::make_shared<Experiment>(QStringLiteral("Experiment"));
         auto snapshot   = std::make_shared<Snapshot>(QStringLiteral("Snapshot"));
-        auto node       = std::make_shared<DataNode>(vtkSmartPointer<vtkPolyData>::New(), QStringLiteral("Node"));
+        auto node       = std::make_shared<DataNode>(std::make_shared<GViS::IO::DataSet>(), QStringLiteral("Node"));
         snapshot->addComponent(node);
         experiment->addSnapshot(snapshot);
         m_registry->registerExperiment(experiment);
@@ -106,8 +104,8 @@ class TestDataTreeModel : public QObject {
     void testEditingAndVisibilityPropagation() {
         auto experiment = std::make_shared<Experiment>("Experiment");
         auto snapshot   = std::make_shared<Snapshot>("Snapshot");
-        auto first      = std::make_shared<DataNode>(vtkSmartPointer<vtkPolyData>::New(), "First");
-        auto second     = std::make_shared<DataNode>(vtkSmartPointer<vtkPolyData>::New(), "Second");
+        auto first      = std::make_shared<DataNode>(std::make_shared<GViS::IO::DataSet>(), "First");
+        auto second     = std::make_shared<DataNode>(std::make_shared<GViS::IO::DataSet>(), "Second");
         snapshot->addComponent(first);
         snapshot->addComponent(second);
         experiment->addSnapshot(snapshot);

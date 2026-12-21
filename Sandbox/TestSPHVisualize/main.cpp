@@ -15,8 +15,6 @@
 #include <QApplication>
 #include <QElapsedTimer>
 #include <QMainWindow>
-#include <vtkPoints.h>
-#include <vtkPolyData.h>
 
 int main(int argc, char* argv[]) {
     std::setlocale(LC_ALL, "Rus");
@@ -47,16 +45,16 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    vtkPolyData* polyData = vtkPolyData::SafeDownCast(readResult.data);
-    if (!polyData || !polyData->GetPoints() || polyData->GetPoints()->GetNumberOfPoints() <= 0) {
-        qCritical() << "Invalid polyData or empty points";
+    if (!readResult.data || readResult.data->particleData().particleCount() == 0) {
+        qCritical() << "Invalid dataset or empty points";
         return 1;
     }
-    qDebug() << "Точек прочитано:" << polyData->GetPoints()->GetNumberOfPoints();
+    qDebug() << "Точек прочитано:"
+             << static_cast<qulonglong>(readResult.data->particleData().particleCount());
 
     // ================ Оборачиваем в DataNode — узел модели данных ================
     auto dataNode = std::make_shared<GViS::Core::DataNode>(
-        vtkSmartPointer<vtkDataSet>(polyData), // vtkPolyData наследует vtkDataSet
+        readResult.data,
         "DarkMatter snapshot 0",
         0.0,
         GViS::Visualize::EntityType::Gas);

@@ -24,8 +24,6 @@
 #include <qspinbox.h>
 #include <quuid.h>
 #include <qvariant.h>
-#include <vtkDataArray.h>
-#include <vtkPointData.h>
 
 namespace GViS::UI {
 PropertyInspector::PropertyInspector(Core::AppCore* app, QWidget* parent)
@@ -240,17 +238,8 @@ void PropertyInspector::updateWidgets() {
     QSignalBlocker comboBlocker1(ui->combo_current_column);
     if (node->data) {
         ui->combo_current_column->clear();
-        auto pointData = node->data->GetPointData();
-        int  numArrays = pointData->GetNumberOfArrays();
-        for (int i = 0; i < numArrays; ++i) {
-            vtkDataArray* array = pointData->GetArray(i);
-            if (array) {
-                QString arrayName = array->GetName();
-                if (!arrayName.isEmpty()) {
-                    ui->combo_current_column->addItem(arrayName);
-                }
-            }
-        }
+        for (const auto& fieldName : node->data->particleData().getFields())
+            ui->combo_current_column->addItem(fieldName);
     }
     int index;
     // Устанавливаем текущее выбранное поле из настроек ноды

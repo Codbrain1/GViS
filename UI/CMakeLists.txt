@@ -43,6 +43,5 @@ target_link_libraries(UI PUBLIC
     Qt6::Widgets
     Qt6::Core
     Qt6::Gui
-    VTK::GUISupportQt
     qcustomplot
 )

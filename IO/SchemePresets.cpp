@@ -3,11 +3,6 @@
 #include <QList>
 #include <qmetaobject.h>
 #include <qvariant.h>
-#include <vtkDataSet.h>
-#include <vtkDataSetAttributes.h>
-#include <vtkMultiBlockDataSet.h>
-#include <vtkSmartPointer.h>
-#include <vtkType.h>
 #include "Enums/VisualizeBaseEnums.h"
 
 namespace GViS::IO {
@@ -49,25 +44,21 @@ ReadScheme ReadSchemePresets::createScheme_v2_3(Visualize::EntityType type, File
         ColumnScheme scheme;
         if (type == GViS::Visualize::EntityType::DarkMatter ||
             type == GViS::Visualize::EntityType::Stars) {
-            scheme.columnsPolicy.append({VTK_DOUBLE, -1, 3, true, "Position"});
-            scheme.columnsPolicy.append(
-                {VTK_DOUBLE, vtkDataSetAttributes::VECTORS, 3, false, "Velocity"});
-            scheme.columnsPolicy.append(
-                {VTK_DOUBLE, vtkDataSetAttributes::SCALARS, 1, false, "Mass"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 3, true, "Position"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Vx"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Vy"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Vz"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Mass"});
         } else if (type == GViS::Visualize::EntityType::Gas) {
-            scheme.columnsPolicy.append({VTK_DOUBLE, -1, 3, true, "Position"});
-            scheme.columnsPolicy.append(
-                {VTK_DOUBLE, vtkDataSetAttributes::SCALARS, 1, false, "Density"});
-            scheme.columnsPolicy.append(
-                {VTK_DOUBLE, vtkDataSetAttributes::VECTORS, 3, false, "Velocity"});
-            scheme.columnsPolicy.append(
-                {VTK_DOUBLE, vtkDataSetAttributes::SCALARS, 1, false, "Energy"});
-            scheme.columnsPolicy.append(
-                {VTK_DOUBLE, vtkDataSetAttributes::SCALARS, 1, false, "Mass"});
-            scheme.columnsPolicy.append(
-                {VTK_INT, vtkDataSetAttributes::SCALARS, 1, false, "ind_SPH"});
-            scheme.columnsPolicy.append(
-                {VTK_DOUBLE, vtkDataSetAttributes::SCALARS, 1, false, "t_MCYS"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 3, true, "Position"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Density"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Vx"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Vy"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Vz"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Energy"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Mass"});
+            scheme.columnsPolicy.append({FieldType::Int32, -1, 1, false, "ind_SPH"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "t_MCYS"});
         }
         scheme.isInterleaved = true;
         return scheme;
@@ -81,23 +72,20 @@ ReadScheme ReadSchemePresets::createScheme_v2(Visualize::EntityType type, FileFo
         ColumnScheme scheme;
         if (type == GViS::Visualize::EntityType::DarkMatter ||
             type == GViS::Visualize::EntityType::Stars) {
-            scheme.columnsPolicy.append({VTK_DOUBLE, -1, 3, true, "Position"});
-            scheme.columnsPolicy.append(
-                {VTK_DOUBLE, vtkDataSetAttributes::VECTORS, 3, false, "Velocity"});
-            scheme.columnsPolicy.append(
-                {VTK_DOUBLE, vtkDataSetAttributes::SCALARS, 1, false, "Mass"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 3, true, "Position"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Vx"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Vy"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Vz"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Mass"});
         } else if (type == GViS::Visualize::EntityType::Gas) {
-            scheme.columnsPolicy.append({VTK_DOUBLE, -1, 3, true, "Position"});
-            scheme.columnsPolicy.append(
-                {VTK_DOUBLE, vtkDataSetAttributes::SCALARS, 1, false, "Density"});
-            scheme.columnsPolicy.append(
-                {VTK_DOUBLE, vtkDataSetAttributes::VECTORS, 3, false, "Velocity"});
-            scheme.columnsPolicy.append(
-                {VTK_DOUBLE, vtkDataSetAttributes::SCALARS, 1, false, "Energy"});
-            scheme.columnsPolicy.append(
-                {VTK_DOUBLE, vtkDataSetAttributes::SCALARS, 1, false, "Mass"});
-            scheme.columnsPolicy.append(
-                {VTK_INT, vtkDataSetAttributes::SCALARS, 1, false, "ind_SPH"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 3, true, "Position"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Density"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Vx"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Vy"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Vz"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Energy"});
+            scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Mass"});
+            scheme.columnsPolicy.append({FieldType::Int32, -1, 1, false, "ind_SPH"});
         }
         // MINOR:: //добавить обработку MIXED
         scheme.isInterleaved = true;

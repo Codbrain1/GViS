@@ -1,7 +1,5 @@
 #include <QSignalSpy>
 #include <QtTest>
-#include <vtkPoints.h>
-#include <vtkPolyData.h>
 
 #include "Common/Structures/ObjectRegistryStructures.h"
 #include "Core/LayerManager/LayerManager.h"
@@ -89,13 +87,9 @@ class TestViewLayerLifecycle : public QObject {
 
   private:
     static std::shared_ptr<DataNode> makeNode(bool loaded) {
-        vtkSmartPointer<vtkPolyData> data;
-        if (loaded) {
-            data        = vtkSmartPointer<vtkPolyData>::New();
-            auto points = vtkSmartPointer<vtkPoints>::New();
-            points->InsertNextPoint(0.0, 0.0, 0.0);
-            data->SetPoints(points);
-        }
+        std::shared_ptr<GViS::IO::DataSet> data;
+        if (loaded)
+            data = std::make_shared<GViS::IO::DataSet>();
         return std::make_shared<DataNode>(data, loaded ? "Loaded node" : "Unloaded node");
     }
 };

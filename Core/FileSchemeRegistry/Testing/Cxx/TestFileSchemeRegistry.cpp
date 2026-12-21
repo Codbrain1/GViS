@@ -17,7 +17,8 @@ class TestFileSchemeRegistry : public QObject {
         scheme.delimiter         = ",";
         scheme.headerOffsetBytes = 16;
         scheme.isInterleaved     = true;
-        scheme.columnsPolicy.append({1, 2, 3, false, "density"});
+        scheme.columnsPolicy.append(
+            {IO::FieldType::Float64, -1, 1, false, "density"});
         return scheme;
     }
 

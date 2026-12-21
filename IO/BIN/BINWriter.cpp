@@ -3,11 +3,12 @@
 #include <qdebug.h>
 #include <qlogging.h>
 #include <qloggingcategory.h>
-#include <vtkType.h>
 #include <variant>
 
 namespace GViS::IO {
-bool BINWriter::write(const QString& path, vtkDataSet* data, const WriteScheme& scheme) {
+bool BINWriter::write(const QString& path,
+                      const std::shared_ptr<DataSet>& data,
+                      const WriteScheme& scheme) {
     QFile file(path);
     auto  isValide = validate(file, scheme);
     if (!isValide) {
@@ -17,17 +18,21 @@ bool BINWriter::write(const QString& path, vtkDataSet* data, const WriteScheme& 
         qCCritical(LogIO) << "File is not open: " << file.fileName();
         return false;
     }
+    Q_UNUSED(data);
     const auto config = std::get<ColumnScheme>(scheme);
+    Q_UNUSED(config);
+    return false;
 }
 
 bool BINWriter::validate(QFile& file, const WriteScheme& scheme) {
     if (!std::holds_alternative<ColumnScheme>(scheme)) {
         qCCritical(LogIO) << "BinWriter requires ColumnScheme! file: " << file.fileName();
+        return false;
     }
     auto config = std::get<ColumnScheme>(scheme);
     for (const auto& col : config.columnsPolicy) {
-        if (col.vtkDataType != VTK_DOUBLE && col.vtkDataType != VTK_FLOAT &&
-            col.vtkDataType != VTK_INT) {
+        if (col.dataType != FieldType::Float64 && col.dataType != FieldType::Float32 &&
+            col.dataType != FieldType::Int32) {
             qCCritical(LogIO) << "Unsuported type in column: " << col.name;
             return false;
         }
@@ -40,5 +45,6 @@ bool BINWriter::validate(QFile& file, const WriteScheme& scheme) {
             return false;
         }
     }
+    return true;
 }
 } // namespace GViS::IO

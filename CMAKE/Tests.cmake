@@ -12,9 +12,8 @@ function(GViS_add_test TestName)
     
     add_test(NAME ${TestName} COMMAND ${TestName})
     set(QT_BIN_DIR ${QT_DIR}/bin)
-    set(VTK_BIN_DIR ${VTK_DIR}/bin)
     set_tests_properties(${TestName} PROPERTIES ENVIRONMENT 
-        "PATH=${QT_BIN_DIR}\;${VTK_BIN_DIR}\;$ENV{PATH}"
+        "PATH=${QT_BIN_DIR}\;$ENV{PATH}"
     )
 endfunction(GViS_add_test TestName)
 

@@ -2,7 +2,6 @@
 #include "Common/Interfaces/IWriter.h"
 #include <QFile>
 #include <qcontainerfwd.h>
-#include <vtkDataSet.h>
 #include "Structures/IOStructures.h"
 
 namespace GViS::IO { // TODO: решить в каком формате и что будет записываться в бинарные файлы
@@ -13,7 +12,9 @@ class BINWriter : public IWriter {
         m_policy = policy;
     }
 
-    bool write(const QString& path, vtkDataSet* data, const WriteScheme& scheme) override;
+    bool write(const QString& path,
+               const std::shared_ptr<DataSet>& data,
+               const WriteScheme& scheme) override;
 
   private:
     bool       validate(QFile& file, const WriteScheme& scheme);

@@ -3,12 +3,8 @@
 #include <cstddef>
 #include <memory>
 
-// VTK включает для создания тестовых данных
 #include <qsignalspy.h>
 #include <qtestcase.h>
-#include <vtkPoints.h>
-#include <vtkPolyData.h>
-#include <vtkSmartPointer.h>
 
 // Твои заголовки
 #include "Common/Structures/ObjectRegistryStructures.h" // Путь к файлу с DataNode
@@ -28,7 +24,7 @@ class TestRegisterNode : public QObject {
 
     void testRegisterNode_Success() {
         QSignalSpy spy(m_registry.get(), &ObjectRegistry::nodeAdded);
-        auto       dummyData = vtkSmartPointer<vtkPolyData>::New();
+        auto       dummyData = std::make_shared<GViS::IO::DataSet>();
         auto       node      = std::make_shared<DataNode>(dummyData, "TestNode");
         m_registry->registerNode(node);
         QCOMPARE(m_registry->getAllNodes().size(), 1);
@@ -79,9 +75,9 @@ class TestRegisterNode : public QObject {
 
     void testLruCacheEvictsLeastRecentlyUsedNodeAndUpdatesData() {
         m_registry->setCacheCapacity(2);
-        auto first  = std::make_shared<DataNode>(vtkSmartPointer<vtkPolyData>::New(), "First");
-        auto second = std::make_shared<DataNode>(vtkSmartPointer<vtkPolyData>::New(), "Second");
-        auto third  = std::make_shared<DataNode>(vtkSmartPointer<vtkPolyData>::New(), "Third");
+        auto first  = std::make_shared<DataNode>(std::make_shared<GViS::IO::DataSet>(), "First");
+        auto second = std::make_shared<DataNode>(std::make_shared<GViS::IO::DataSet>(), "Second");
+        auto third  = std::make_shared<DataNode>(std::make_shared<GViS::IO::DataSet>(), "Third");
         m_registry->registerNode(first);
         m_registry->registerNode(second);
 
@@ -95,7 +91,7 @@ class TestRegisterNode : public QObject {
         QCOMPARE(updates.count(), 1);
         QCOMPARE(updates.front().front().value<QUuid>(), second->id);
 
-        auto replacement = vtkSmartPointer<vtkPolyData>::New();
+        auto replacement = std::make_shared<GViS::IO::DataSet>();
         m_registry->updateNodeData(first->id, replacement, 42.0);
 
         QVERIFY(first->data == replacement);
