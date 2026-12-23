@@ -8,10 +8,18 @@ if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 elseif (CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     add_compile_options(-fcolor-diagnostics)
 endif()
+
 set(CMAKE_CXX_STANDARD 23) # стандарт языка 23
 set(CMAKE_CXX_STANDARD_REQUIRED ON)#обязательный стандарт языка
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_EXTENSIONS OFF) #отключение расширений компилятора
+set(IFW_APPLICATIONS_DIR "@ApplicationsDir@")
+
+configure_file(
+    "${CMAKE_SOURCE_DIR}/installer/config/config.xml.in"
+    "${CMAKE_SOURCE_DIR}/installer/config/config.xml"
+     @ONLY
+)
 
 option(ENABLE_TESTS "Build Tests" ON) #опция переключения между тестами
 

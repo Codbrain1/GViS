@@ -24,6 +24,8 @@
 
 Для установки текущей версии требуется около 77,8 МБ свободного места. После удаления VTK этот объём уменьшился с 321 МБ до 77,8 МБ.
 
+После добавления кастомного установщика на базе Qt Installer Framework необходимое место увеличилось примерно до 114,84 МБ. Само приложение занимает около 77,81 МБ, а оставшееся место требуется для служебных компонентов Qt IFW, включая Maintenance Tool. Это добавляет более современные средства управления установленной программой: удаление, обслуживание и возможность дальнейшего обновления компонентов.
+
 Unlike script-based plotting libraries in Python (`matplotlib`, `yt`) that render static frames via code, **GViS** provides real-time interactive visualization powered by kernel splatting, physical weight normalization, and logarithmic transfer functions directly on the GPU via a custom multi-pass OpenGL 3.3 Core pipeline—allowing researchers to rotate, slice, and animate multi-million-particle galaxy evolutions on the fly.
 
 <p align="center">

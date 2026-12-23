@@ -23,5 +23,9 @@
             <source>Тёмная</source>
             <translation>Dark</translation>
         </message>
+        <message>
+            <source>Системная</source>
+            <translation>System</translation>
+        </message>
     </context>
 </TS>

@@ -1,63 +1,93 @@
 QWidget {
-    color: #1f2937;
-    background-color: #f6f8fb;
+    color: palette(window-text);
+    background-color: palette(window);
     font-family: "Segoe UI";
     font-size: 10pt;
 }
 
 QWizard {
-    background-color: #f6f8fb;
+    background-color: palette(window);
 }
 
 QWizard QLabel#titleLabel {
-    color: #111827;
+    color: palette(window-text);
     font-size: 24px;
     font-weight: 600;
 }
 
 QWizard QLabel#subtitleLabel {
-    color: #536174;
+    color: palette(placeholder-text);
 }
 
+/* Основная кнопка: градиент из логотипа (Cyan -> Periwinkle -> Deep Violet) */
 QPushButton {
     color: #ffffff;
-    background-color: #2563eb;
-    border: 1px solid #1d4ed8;
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 1, y2: 1,
+        stop: 0 #00D4FF,
+        stop: 0.5 #5A7CFF,
+        stop: 1 #7B3FE4
+    );
+    border: 1px solid #5A7CFF;
     border-radius: 8px;
     min-height: 34px;
     padding: 0 18px;
+    font-weight: 500;
 }
 
+/* Наведение: более яркий акцент (Sky Blue -> Bright Purple) */
 QPushButton:hover {
-    background-color: #3b82f6;
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 1, y2: 1,
+        stop: 0 #1AB8FF,
+        stop: 0.5 #7B3FE4,
+        stop: 1 #9D4EDD
+    );
+    border-color: #B87CFF;
 }
 
+/* Нажатие: более глубокий, плотный вариант */
 QPushButton:pressed {
-    background-color: #1d4ed8;
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 1, y2: 1,
+        stop: 0 #00B8E6,
+        stop: 0.5 #4A68E8,
+        stop: 1 #632CC7
+    );
+    border-color: #7B3FE4;
 }
 
+/* Отключённая кнопка: адаптируется под системную тему */
 QPushButton:disabled {
-    color: #9ca3af;
-    background-color: #e5e7eb;
-    border-color: #d1d5db;
+    color: palette(placeholder-text);
+    background: palette(button);
+    border-color: palette(mid);
 }
 
+/* Поля ввода и выпадающие списки */
 QLineEdit, QComboBox {
-    color: #1f2937;
-    background-color: #ffffff;
-    border: 1px solid #cbd5e1;
+    color: palette(text);
+    background-color: palette(base);
+    border: 1px solid palette(mid);
     border-radius: 6px;
     min-height: 30px;
     padding: 0 8px;
 }
 
 QLineEdit:focus, QComboBox:focus {
-    border: 2px solid #60a5fa;
+    border: 2px solid #00D4FF;
 }
 
+/* Выделение элементов в списках (например, на странице выбора компонентов) */
+QAbstractItemView::item:selected {
+    background-color: #5A7CFF;
+    color: #ffffff;
+}
+
+/* Прогресс-бар: системная дорожка + фирменный градиент */
 QProgressBar {
-    color: #1f2937;
-    background-color: #e5e7eb;
+    color: palette(window-text);
+    background-color: palette(midlight);
     border: none;
     border-radius: 5px;
     min-height: 10px;
@@ -65,6 +95,11 @@ QProgressBar {
 }
 
 QProgressBar::chunk {
-    background-color: #2563eb;
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 1, y2: 0,
+        stop: 0 #00D4FF,
+        stop: 0.5 #5A7CFF,
+        stop: 1 #9D4EDD
+    );
     border-radius: 5px;
 }

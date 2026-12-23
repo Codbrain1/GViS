@@ -6,7 +6,11 @@
     <Version>1.4.0</Version>
     <ReleaseDate>2026-12-22</ReleaseDate>
     <Default>true</Default>
-    <Essential>true</Essential>
+    <Essential>false</Essential>
+    <Script>installscript.qs</Script>
+    <UserInterfaces>
+        <UserInterface>ThemeWidget.ui</UserInterface>
+    </UserInterfaces>
     <Translations>
         <Translation>en.qm</Translation>
         <Translation>ru.qm</Translation>
