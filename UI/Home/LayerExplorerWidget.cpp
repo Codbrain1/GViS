@@ -37,6 +37,7 @@
 #include <qheaderview.h>
 #include <qlineedit.h>
 #include <qloggingcategory.h>
+#include <qmenu.h>
 #include <qmessagebox.h>
 #include <qnamespace.h>
 #include <qobject.h>
@@ -143,10 +144,7 @@ QList<LayerExplorerWidget::SelectedItem> LayerExplorerWidget::getSelectedIds() c
 void LayerExplorerWidget::setupSlots() {
     // --------- Менеджер Файлов ---------
     // изменение корневой директории для проводника файлов
-    connect(ui->lineEdit_root_path,
-            &QLineEdit::textChanged,
-            this,
-            &LayerExplorerWidget::handleRootPathChange);
+    connect(ui->lineEdit_root_path, &QLineEdit::textChanged, this, &LayerExplorerWidget::handleRootPathChange);
     // выбор корневой директории для проводника файлов
     connect(ui->pushButton_change_root, &QPushButton::clicked, this, [this]() {
         const QString dirPath =
@@ -178,10 +176,7 @@ void LayerExplorerWidget::setupSlots() {
             this,
             &LayerExplorerWidget::handleReadSchenmeChange);
     // поиск в проводнике слоев
-    connect(ui->lineEdit_findLayer,
-            &QLineEdit::textChanged,
-            this,
-            &LayerExplorerWidget::handleFindLayerChange);
+    connect(ui->lineEdit_findLayer, &QLineEdit::textChanged, this, &LayerExplorerWidget::handleFindLayerChange);
     // вызов отрисовки меню по нажатию ПКМ
     connect(ui->treeView_Layers,
             &QTreeView::customContextMenuRequested,
@@ -201,10 +196,7 @@ void LayerExplorerWidget::setupSlots() {
             &LayerExplorerWidget::handleNodeSelected);
 
     // удаление выбранных элементов
-    connect(ui->toolButton_RemoveElement,
-            &QToolButton::clicked,
-            this,
-            &LayerExplorerWidget::handleRemoveElement);
+    connect(ui->toolButton_RemoveElement, &QToolButton::clicked, this, &LayerExplorerWidget::handleRemoveElement);
 
     if (m_app && m_app->dataTreeModel()) {
         connect(this,
@@ -242,84 +234,113 @@ void LayerExplorerWidget::setupToolButtons() {
             toolbutton->setFixedSize(30, 30);
         }
     }
+
     // ---------------------------------------------------------
     // @SECTION: сортировка слоев
     // ---------------------------------------------------------
+    {
+        QMenu* sortingMenu =
+            new QMenu(this); // TODO: при первом запуске кнопка сортировать в обратном порядке не должна быть включена
 
-    QMenu* sortingMenu = new QMenu(
-        this); // TODO: при первом запуске кнопка сортировать в обратном порядке не должна быть включена
+        QAction* sortByAlphabetically = new QAction(tr("Сортирвать по алфавиту"));
+        QAction* sortByTimestemp      = new QAction(tr("Сортирвать по времени"));
+        QAction* sortOrderInverted    = new QAction(tr("Сортирвать в обратном порядке"));
+        QAction* sortByNone           = new QAction(tr("Без сортировки"));
 
-    QAction* sortByAlphabetically = new QAction(tr("Сортирвать по алфавиту"));
-    QAction* sortByTimestemp      = new QAction(tr("Сортирвать по времени"));
-    QAction* sortOrderInverted    = new QAction(tr("Сортирвать в обратном порядке"));
-    QAction* sortByNone           = new QAction(tr("Без сортировки"));
+        sortByAlphabetically->setCheckable(true);
+        sortByAlphabetically->setChecked(false);
 
-    sortByAlphabetically->setCheckable(true);
-    sortByAlphabetically->setChecked(false);
+        sortByTimestemp->setCheckable(true);
+        sortByTimestemp->setChecked(false);
 
-    sortByTimestemp->setCheckable(true);
-    sortByTimestemp->setChecked(false);
+        sortOrderInverted->setCheckable(true);
+        sortOrderInverted->setChecked(false);
 
-    sortOrderInverted->setCheckable(true);
-    sortOrderInverted->setChecked(false);
+        sortByNone->setChecked(true);
+        sortByNone->setCheckable(true);
 
-    sortByNone->setChecked(true);
-    sortByNone->setCheckable(true);
+        QActionGroup* criteriaGroup = new QActionGroup(this);
+        criteriaGroup->addAction(sortByAlphabetically);
+        criteriaGroup->addAction(sortByTimestemp);
+        criteriaGroup->addAction(sortByNone);
+        criteriaGroup->setExclusive(true);
 
-    QActionGroup* criteriaGroup = new QActionGroup(this);
-    criteriaGroup->addAction(sortByAlphabetically);
-    criteriaGroup->addAction(sortByTimestemp);
-    criteriaGroup->addAction(sortByNone);
-    criteriaGroup->setExclusive(true);
+        sortingMenu->addAction(sortByAlphabetically);
+        sortingMenu->addAction(sortByTimestemp);
+        sortingMenu->addAction(sortByNone);
+        sortingMenu->addSeparator();
+        sortingMenu->addAction(sortOrderInverted);
 
-    sortingMenu->addAction(sortByAlphabetically);
-    sortingMenu->addAction(sortByTimestemp);
-    sortingMenu->addAction(sortByNone);
-    sortingMenu->addSeparator();
-    sortingMenu->addAction(sortOrderInverted);
+        ui->toolButton_SortingLayers->setMenu(sortingMenu);
 
-    ui->toolButton_SortingLayers->setMenu(sortingMenu);
-
-    connect(sortByAlphabetically, &QAction::triggered, this, [this, sortOrderInverted]() {
-        sortOrderInverted->setEnabled(true);
-        handleSortByAlphabetically(!sortOrderInverted->isChecked());
-    });
-    connect(sortByTimestemp, &QAction::triggered, this, [this, sortOrderInverted]() {
-        sortOrderInverted->setEnabled(true);
-        handleSortByTimestemp(!sortOrderInverted->isChecked());
-    });
-    connect(sortByNone, &QAction::triggered, this, [this, sortOrderInverted]() {
-        sortOrderInverted->setEnabled(false);
-        handleResetSortToDefault();
-    });
-    connect(sortOrderInverted, &QAction::triggered, this, [this, sortByAlphabetically, sortOrderInverted]() {
-        if (sortByAlphabetically->isChecked()) {
+        connect(sortByAlphabetically, &QAction::triggered, this, [this, sortOrderInverted]() {
+            sortOrderInverted->setEnabled(true);
             handleSortByAlphabetically(!sortOrderInverted->isChecked());
-        } else {
+        });
+        connect(sortByTimestemp, &QAction::triggered, this, [this, sortOrderInverted]() {
+            sortOrderInverted->setEnabled(true);
             handleSortByTimestemp(!sortOrderInverted->isChecked());
-        }
-    });
-
+        });
+        connect(sortByNone, &QAction::triggered, this, [this, sortOrderInverted]() {
+            sortOrderInverted->setEnabled(false);
+            handleResetSortToDefault();
+        });
+        connect(sortOrderInverted, &QAction::triggered, this, [this, sortByAlphabetically, sortOrderInverted]() {
+            if (sortByAlphabetically->isChecked()) {
+                handleSortByAlphabetically(!sortOrderInverted->isChecked());
+            } else {
+                handleSortByTimestemp(!sortOrderInverted->isChecked());
+            }
+        });
+    }
     // ---------------------------------------------------------
     // @SECTION: Добавление элемента
     // ---------------------------------------------------------
-    QMenu* addElementMenu = new QMenu(this);
+    {
+        QMenu* addElementMenu = new QMenu(this);
 
-    QAction* actionAddLayer      = new QAction(tr("Добавить слой (представление)"));
-    QAction* actionImportFiles   = new QAction(tr("Импортировать файлы с данными"));
-    QAction* actionAddExperiment = new QAction(tr("Импортировать эксперимент"));
+        QAction* actionAddLayer      = new QAction(tr("Добавить слой (представление)"));
+        QAction* actionImportFiles   = new QAction(tr("Импортировать файлы с данными"));
+        QAction* actionAddExperiment = new QAction(tr("Импортировать эксперимент"));
 
-    addElementMenu->addAction(actionAddLayer);
-    addElementMenu->addAction(actionImportFiles);
-    addElementMenu->addAction(actionAddExperiment);
+        addElementMenu->addAction(actionAddLayer);
+        addElementMenu->addAction(actionImportFiles);
+        addElementMenu->addAction(actionAddExperiment);
 
-    ui->toolButton_AddElement->setMenu(addElementMenu);
-    connect(actionAddExperiment, &QAction::triggered, this, &LayerExplorerWidget::handleAddExperiment);
-    connect(actionImportFiles,
-            &QAction::triggered,
-            this,
-            &LayerExplorerWidget::handleImportFilesRequestFromLayerEditor);
-    connect(actionAddLayer, &QAction::triggered, this, &LayerExplorerWidget::handleAddLayer);
+        ui->toolButton_AddElement->setMenu(addElementMenu);
+        connect(actionAddExperiment, &QAction::triggered, this, &LayerExplorerWidget::handleAddExperiment);
+        connect(actionImportFiles,
+                &QAction::triggered,
+                this,
+                &LayerExplorerWidget::handleImportFilesRequestFromLayerEditor);
+        connect(actionAddLayer, &QAction::triggered, this, &LayerExplorerWidget::handleAddLayer);
+    }
+    // ---------------------------------------------------------
+    // @SECTION: Управление видимостью элементов
+    // ---------------------------------------------------------
+    {
+        QMenu* visibalityElementMenu = new QMenu(this);
+
+        QAction* hideAllAction        = new QAction(tr("Скрыть все элементы"));
+        QAction* showAllAction        = new QAction(tr("Показать все элементы"));
+        QAction* hideSelectedAction   = new QAction(tr("Скрыть выбранные элементы"));
+        QAction* showSelectedAction   = new QAction(tr("Показать выбранные элементы"));
+        QAction* hideUnselectedAction = new QAction(tr("Скрыть невыбранные элементы"));
+
+        visibalityElementMenu->addAction(hideAllAction);
+        visibalityElementMenu->addAction(showAllAction);
+        visibalityElementMenu->addAction(hideSelectedAction);
+        visibalityElementMenu->addAction(showSelectedAction);
+        visibalityElementMenu->addAction(hideUnselectedAction);
+
+        ui->toolButton_VisibleElements->setMenu(visibalityElementMenu);
+
+        connect(hideAllAction, &QAction::triggered, this, &LayerExplorerWidget::handleHideAll);
+        connect(showAllAction, &QAction::triggered, this, &LayerExplorerWidget::handleShowAll);
+        connect(hideSelectedAction, &QAction::triggered, this, &LayerExplorerWidget::handleHideSelected);
+        connect(showSelectedAction, &QAction::triggered, this, &LayerExplorerWidget::handleShowSelected);
+        connect(hideUnselectedAction, &QAction::triggered, this, &LayerExplorerWidget::handleHideUnselected);
+    }
 }
 
 void LayerExplorerWidget::setupFileExplorer() {
@@ -373,8 +394,7 @@ void LayerExplorerWidget::setupFileExplorer() {
 void LayerExplorerWidget::handleReadSchenmeChange(int index) {
     if (index < 0)
         return;
-    m_currentVersion =
-        static_cast<IO::ModelingProgrammVersion>(ui->comboBox_fileStructure->itemData(index).toInt());
+    m_currentVersion = static_cast<IO::ModelingProgrammVersion>(ui->comboBox_fileStructure->itemData(index).toInt());
 }
 
 void LayerExplorerWidget::handleStructureViewChange(int index) {
@@ -511,8 +531,7 @@ void LayerExplorerWidget::handleSearchResultClicked(QListWidgetItem* item) {
 
         // Выделяем строку
         ui->treeView_Layers->selectionModel()->select(proxyIdx,
-                                                      QItemSelectionModel::ClearAndSelect |
-                                                          QItemSelectionModel::Rows);
+                                                      QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
 
         // Передаем фокус
         ui->treeView_Layers->setCurrentIndex(proxyIdx);
@@ -648,8 +667,7 @@ void LayerExplorerWidget::showCustomContextMenuForExperimentInternal(QMenu* menu
     });
     connect(setPhysicalScaleAction, &QAction::triggered, this, [this, experimentId]() {
         const auto experimentController = m_app->experimentController();
-        const auto experiment =
-            experimentController ? experimentController->getExperimentById(experimentId) : nullptr;
+        const auto experiment = experimentController ? experimentController->getExperimentById(experimentId) : nullptr;
         if (!experiment) {
             QMessageBox::warning(this, tr("Внимание"), tr("Эксперимент с данным идентификатором не найден."));
             return;
@@ -689,43 +707,42 @@ void LayerExplorerWidget::showCustomContextMenuForExperimentInternal(QMenu* menu
         connect(gammaCheckBox, &QCheckBox::toggled, gammaBox, &QDoubleSpinBox::setEnabled);
         connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
         connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-        connect(loadIniButton,
-                &QPushButton::clicked,
-                &dialog,
-                [this, kmSpinBox, krSpinBox, gammaBox, gammaCheckBox, &dialog]() {
-                    const QString iniFilePath = QFileDialog::getOpenFileName(&dialog,
-                                                                             m_root_path,
-                                                                             tr("Выберите INI-файл"),
-                                                                             tr("INI files (*.ini)"));
-                    if (iniFilePath.isEmpty())
-                        return;
+        connect(
+            loadIniButton,
+            &QPushButton::clicked,
+            &dialog,
+            [this, kmSpinBox, krSpinBox, gammaBox, gammaCheckBox, &dialog]() {
+                const QString iniFilePath = QFileDialog::getOpenFileName(&dialog,
+                                                                         m_root_path,
+                                                                         tr("Выберите INI-файл"),
+                                                                         tr("INI files (*.ini)"));
+                if (iniFilePath.isEmpty())
+                    return;
 
-                    const auto importController = m_app ? m_app->importController() : nullptr;
-                    if (!importController) {
-                        QMessageBox::warning(&dialog,
-                                             tr("Ошибка чтения ini файла"),
-                                             tr("Контроллер импорта недоступен."));
-                        return;
-                    }
+                const auto importController = m_app ? m_app->importController() : nullptr;
+                if (!importController) {
+                    QMessageBox::warning(&dialog, tr("Ошибка чтения ini файла"), tr("Контроллер импорта недоступен."));
+                    return;
+                }
 
-                    const auto res = importController->importIniFile(iniFilePath);
-                    if (!res.has_value()) {
-                        const auto status = res.error();
-                        qCWarning(LogIO) << "Unable to read INI file" << iniFilePath
-                                         << "; ReadStatus:" << static_cast<int>(status);
-                        QMessageBox::warning(
-                            &dialog,
-                            tr("Ошибка чтения ini файла"),
-                            tr("Не удалось прочитать файл. Код ошибки: %1.").arg(static_cast<int>(status)));
-                        return;
-                    }
+                const auto res = importController->importIniFile(iniFilePath);
+                if (!res.has_value()) {
+                    const auto status = res.error();
+                    qCWarning(LogIO) << "Unable to read INI file" << iniFilePath
+                                     << "; ReadStatus:" << static_cast<int>(status);
+                    QMessageBox::warning(
+                        &dialog,
+                        tr("Ошибка чтения ini файла"),
+                        tr("Не удалось прочитать файл. Код ошибки: %1.").arg(static_cast<int>(status)));
+                    return;
+                }
 
-                    const auto& profile = res.value();
-                    kmSpinBox->setValue(profile.Km);
-                    krSpinBox->setValue(profile.Kr);
-                    gammaBox->setValue(profile.gamma);
-                    gammaCheckBox->setChecked(profile.haveGamma);
-                });
+                const auto& profile = res.value();
+                kmSpinBox->setValue(profile.Km);
+                krSpinBox->setValue(profile.Kr);
+                gammaBox->setValue(profile.gamma);
+                gammaCheckBox->setChecked(profile.haveGamma);
+            });
         if (dialog.exec() != QDialog::Accepted) {
             return;
         }
@@ -754,9 +771,7 @@ void LayerExplorerWidget::showCustomContextMenuForSnapshotInternal(QMenu* menu, 
     QAction* completeForTimeSliderAction = menu->addAction(tr("Применить для плеера кадров"));
     QAction* deleteAction                = menu->addAction(tr("Удалить снимок"));
 
-    connect(deleteAction, &QAction::triggered, this, [this, snapshotId]() {
-        emit removalObjectRequested(snapshotId);
-    });
+    connect(deleteAction, &QAction::triggered, this, [this, snapshotId]() { emit removalObjectRequested(snapshotId); });
     connect(completeForTimeSliderAction, &QAction::triggered, this, [this, snapshotId] {
         emit snapshotCompleteForTimeSlider(snapshotId);
     });
@@ -767,9 +782,7 @@ void LayerExplorerWidget::showCustomContextMenuForDataNodeInternal(QMenu* menu, 
     QAction* loadDataAction = menu->addAction(tr("Загрузить данные"));
     QAction* deleteAction   = menu->addAction(tr("Удалить компоненту"));
 
-    connect(deleteAction, &QAction::triggered, this, [this, dataNodeId]() {
-        emit removalObjectRequested(dataNodeId);
-    });
+    connect(deleteAction, &QAction::triggered, this, [this, dataNodeId]() { emit removalObjectRequested(dataNodeId); });
     connect(loadDataAction, &QAction::triggered, this, [this, dataNodeId]() {
         emit nodeSelectionActivated(dataNodeId);
     });
@@ -779,8 +792,7 @@ void LayerExplorerWidget::showCustomContextMenuForDataNodeInternal(QMenu* menu, 
             layerController->createDefaultLayers(dataNodeId);
     });
 }
-void LayerExplorerWidget::showCustomContextMenuForComponentGroupInternal(QMenu*             menu,
-                                                                         const QModelIndex& index) {
+void LayerExplorerWidget::showCustomContextMenuForComponentGroupInternal(QMenu* menu, const QModelIndex& index) {
     QUuid componentId = index.data(Models::DataTreeModel::CustomRoles::IdRole).toUuid();
 }
 
@@ -895,8 +907,7 @@ void LayerExplorerWidget::handleImportFileRequestFromFileExplorer() {
 }
 
 std::optional<SelectExperimentDialogResult> LayerExplorerWidget::selectExperimentDialogInternal() {
-    auto experiments =
-        m_app->experimentController()->getExperiments(); // Получаем список экспериментов из контроллера
+    auto experiments = m_app->experimentController()->getExperiments(); // Получаем список экспериментов из контроллера
 
     SelectExperimentDialog dialog(experiments, this);
     if (dialog.exec() != QDialog::Accepted) {
@@ -967,17 +978,13 @@ void LayerExplorerWidget::handleShowAll() {
 void LayerExplorerWidget::handleHideSelected() {
     if (!m_treeModel || !ui || !ui->treeView_Layers)
         return;
-    auto* proxyModel = qobject_cast<QSortFilterProxyModel*>(ui->treeView_Layers->model());
-    if (!proxyModel)
+    auto* viewModel = ui->treeView_Layers->model();
+    if (!viewModel || !ui->treeView_Layers->selectionModel())
         return;
-    QModelIndexList selectedProxyIndexes = ui->treeView_Layers->selectionModel()->selectedIndexes();
-    for (const QModelIndex& proxyIndex : selectedProxyIndexes) {
-        // Фильтруем по первой колонке, чтобы не обрабатывать одну строку несколько раз
-        if (proxyIndex.column() != 0)
-            continue;
-
-        // Переводим прокси-индекс в индекс нашей m_treeModel
-        QModelIndex sourceIndex = proxyModel->mapToSource(proxyIndex);
+    auto* proxyModel = qobject_cast<QSortFilterProxyModel*>(viewModel);
+    const QModelIndexList selectedIndexes = ui->treeView_Layers->selectionModel()->selectedRows(0);
+    for (const QModelIndex& selectedIndex : selectedIndexes) {
+        const QModelIndex sourceIndex = proxyModel ? proxyModel->mapToSource(selectedIndex) : selectedIndex;
 
         // Гасим выбранный элемент и всё, что находится внутри него
         setCheckStateRecursiveInternal(sourceIndex, Qt::Unchecked);
@@ -987,43 +994,34 @@ void LayerExplorerWidget::handleHideSelected() {
 void LayerExplorerWidget::handleShowSelected() {
     if (!m_treeModel || !ui || !ui->treeView_Layers)
         return;
-    auto* proxyModel = qobject_cast<QSortFilterProxyModel*>(ui->treeView_Layers->model());
-    if (!proxyModel)
+    auto* viewModel = ui->treeView_Layers->model();
+    if (!viewModel || !ui->treeView_Layers->selectionModel())
         return;
-    QModelIndexList selectedProxyIndexes = ui->treeView_Layers->selectionModel()->selectedIndexes();
-    for (const QModelIndex& proxyIndex : selectedProxyIndexes) {
-        // Фильтруем по первой колонке, чтобы не обрабатывать одну строку несколько раз
-        if (proxyIndex.column() != 0)
-            continue;
+    auto* proxyModel = qobject_cast<QSortFilterProxyModel*>(viewModel);
+    const QModelIndexList selectedIndexes = ui->treeView_Layers->selectionModel()->selectedRows(0);
+    for (const QModelIndex& selectedIndex : selectedIndexes) {
+        const QModelIndex sourceIndex = proxyModel ? proxyModel->mapToSource(selectedIndex) : selectedIndex;
 
-        // Переводим прокси-индекс в индекс нашей m_treeModel
-        QModelIndex sourceIndex = proxyModel->mapToSource(proxyIndex);
-
-        // Гасим выбранный элемент и всё, что находится внутри него
         setCheckStateRecursiveInternal(sourceIndex, Qt::Checked);
     }
-} // namespace GViS::UI
+}
 void LayerExplorerWidget::handleHideUnselected() {
     if (!m_treeModel || !ui || !ui->treeView_Layers)
         return;
 
-    auto* proxyModel = qobject_cast<QSortFilterProxyModel*>(ui->treeView_Layers->model());
-    if (!proxyModel)
+    auto* viewModel = ui->treeView_Layers->model();
+    if (!viewModel || !ui->treeView_Layers->selectionModel())
         return;
+    auto* proxyModel = qobject_cast<QSortFilterProxyModel*>(viewModel);
 
-    // 1. Собираем ВСЕ выделенные прокси-индексы
-    QModelIndexList selectedProxyIndexes = ui->treeView_Layers->selectionModel()->selectedIndexes();
+    // Собираем выбранные строки и переводим их в индексы исходной модели.
+    const QModelIndexList selectedIndexes = ui->treeView_Layers->selectionModel()->selectedRows(0);
 
-    // 2. Переводим их в индексы m_treeModel и сохраняем в хэш-сет для быстрого поиска
     QSet<QModelIndex> selectedSourceIndexes;
-    for (const QModelIndex& proxyIndex : selectedProxyIndexes) {
-        if (proxyIndex.column() == 0) { // Нас интересует только первая колонка с чекбоксами
-            selectedSourceIndexes.insert(proxyModel->mapToSource(proxyIndex));
-        }
+    for (const QModelIndex& selectedIndex : selectedIndexes) {
+        selectedSourceIndexes.insert(proxyModel ? proxyModel->mapToSource(selectedIndex) : selectedIndex);
     }
 
-    // 3. Запускаем рекурсивный поиск от корня дерева.
-    // Всё, что не попало в selectedSourceIndexes, будет выключено.
     setCheckStateUnselectedRecursiveInternal(QModelIndex(), selectedSourceIndexes, Qt::Unchecked);
 }
 
@@ -1093,24 +1091,24 @@ void LayerExplorerWidget::handleFindFile(const QString& line) {
 // @SECTION: Дополнительные методы
 // ---------------------------------------------------------
 
-void LayerExplorerWidget::setCheckStateRecursiveInternal(const QModelIndex& parentIndex,
-                                                         Qt::CheckState     state) {
+void LayerExplorerWidget::setCheckStateRecursiveInternal(const QModelIndex& parentIndex, Qt::CheckState state) {
     if (!m_treeModel)
         return;
+
+    if (parentIndex.isValid()) {
+        m_treeModel->setData(parentIndex, state, Qt::CheckStateRole);
+    }
+
     int rows = m_treeModel->rowCount(parentIndex);
     for (int i = 0; i < rows; ++i) {
         QModelIndex childIndex = m_treeModel->index(i, 0, parentIndex);
-        m_treeModel->setData(childIndex, state, Qt::CheckStateRole);
         // Рекурсивно для всех детей
-        if (m_treeModel->hasChildren(childIndex)) {
-            setCheckStateRecursiveInternal(childIndex, state);
-        }
+        setCheckStateRecursiveInternal(childIndex, state);
     }
 }
-void LayerExplorerWidget::setCheckStateUnselectedRecursiveInternal(
-    const QModelIndex&       parentIndex,
-    const QSet<QModelIndex>& selectedSourceIndexes,
-    Qt::CheckState           state) {
+void LayerExplorerWidget::setCheckStateUnselectedRecursiveInternal(const QModelIndex&       parentIndex,
+                                                                   const QSet<QModelIndex>& selectedSourceIndexes,
+                                                                   Qt::CheckState           state) {
     if (!m_treeModel)
         return;
 
@@ -1148,10 +1146,7 @@ void LayerExplorerWidget::handleShowCustomContextMenuForFile(const QPoint& pos) 
 
     QMenu    contextMenu(this);
     QAction* actionImport = contextMenu.addAction(tr("Загрузить файл"));
-    connect(actionImport,
-            &QAction::triggered,
-            this,
-            &LayerExplorerWidget::handleImportFileRequestFromFileExplorer);
+    connect(actionImport, &QAction::triggered, this, &LayerExplorerWidget::handleImportFileRequestFromFileExplorer);
     contextMenu.exec(ui->treeViewFiles->viewport()->mapToGlobal(pos));
 }
 // --- Рекурсивный поиск по всему дереву ---

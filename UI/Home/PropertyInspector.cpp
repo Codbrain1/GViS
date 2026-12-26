@@ -189,9 +189,8 @@ void PropertyInspector::handleEditPalete() {
             &ColorMapEditorDialog::onPaletteLoaded);
     if (dialog.exec() == QDialog::Accepted) {
         Visualize::ColorMap editedMap = dialog.getEditedMap();
-        // Если палитра была загружена из файла, сохраняем ее ID и имя
+        // При редактировании сохраняем ID палитры, а имя берем из диалога.
         editedMap.id       = baseMap.id;
-        editedMap.name     = baseMap.name;
         editedMap.isPreset = false;
 
         auto& manager = GViS::Visualize::ColorMapManager::instance();

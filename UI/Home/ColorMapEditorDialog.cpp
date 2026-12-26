@@ -1,10 +1,14 @@
 #include "ColorMapEditorDialog.h"
+#include "Visualize/ColorMapManager/ColorMapManager.h"
 #include "ui_ColorMapEditorDialog.h"
 #include <QColorDialog>
 #include <QMessageBox>
+#include <QSignalBlocker>
 #include <QTableWidgetItem>
 #include <QUuid>
 #include <qfiledialog.h>
+#include <qline.h>
+#include <qlineedit.h>
 #include <qpushbutton.h>
 #include <qtablewidget.h>
 
@@ -30,14 +34,17 @@ ColorMapEditorDialog::ColorMapEditorDialog(const Visualize::ColorMap& baseMap, M
             &ColorMapEditorDialog::on_colorTable_cellDoubleClicked);
 
     connect(ui->pushButtonAdd, &QPushButton::clicked, this, &ColorMapEditorDialog::on_addButton_clicked);
-    connect(ui->pushButtonDelete,
-            &QPushButton::clicked,
-            this,
-            &ColorMapEditorDialog::on_removeButton_clicked);
+    connect(ui->pushButtonDelete, &QPushButton::clicked, this, &ColorMapEditorDialog::on_removeButton_clicked);
     connect(ui->pushButtonLoad, &QPushButton::clicked, this, &ColorMapEditorDialog::on_loadButton_clicked);
     connect(ui->pushButtonSave, &QPushButton::clicked, this, &ColorMapEditorDialog::on_saveButton_clicked);
     connect(ui->checkBoxIsInvert, &QCheckBox::clicked, this, &ColorMapEditorDialog::on_invertButton_clicked);
     connect(ui->spinboxLevels, &QSpinBox::valueChanged, this, &ColorMapEditorDialog::on_spinBoxChanged);
+    connect(ui->lineEdit_colormap_name, &QLineEdit::textChanged, this, &ColorMapEditorDialog::on_lineEditChanged);
+
+    if (m_mode == Mode::Edit) {
+        ui->lineEdit_colormap_name->setText(m_baseMap.name);
+    }
+    on_lineEditChanged(ui->lineEdit_colormap_name->text());
 
     populateTable();
 }
@@ -111,6 +118,7 @@ void ColorMapEditorDialog::on_loadButton_clicked() {
 }
 void ColorMapEditorDialog::onPaletteLoaded(GViS::Visualize::ColorMap colorMap) {
     m_baseMap = colorMap;
+    ui->lineEdit_colormap_name->setText(m_baseMap.name);
     populateTable();
 }
 void ColorMapEditorDialog::on_saveButton_clicked() {
@@ -169,14 +177,17 @@ void ColorMapEditorDialog::populateTable() {
         colorItem->setFlags(colorItem->flags() & ~Qt::ItemIsEditable);
         ui->tableWidget->setItem(row, 1, colorItem);
     }
+
+    QSignalBlocker blocker(ui->spinboxLevels);
+    ui->spinboxLevels->setValue(ui->tableWidget->rowCount());
 }
 
 Visualize::ColorMap ColorMapEditorDialog::getEditedMap() const {
     Visualize::ColorMap newMap = m_baseMap;
     if (m_mode == Mode::Create) {
         newMap.id   = QUuid::createUuid();
-        newMap.name = "Custom_" + newMap.id.toString().mid(1, 4);
     }
+    newMap.name    = m_baseMap.name;
     newMap.isPreset = false;
     // Собираем данные из таблицы
     newMap.points.clear();
@@ -187,9 +198,7 @@ Visualize::ColorMap ColorMapEditorDialog::getEditedMap() const {
     }
 
     // Сортируем по 'x', так как для рендера точки должны идти по возрастанию
-    std::sort(newMap.points.begin(), newMap.points.end(), [](const auto& a, const auto& b) {
-        return a.x < b.x;
-    });
+    std::sort(newMap.points.begin(), newMap.points.end(), [](const auto& a, const auto& b) { return a.x < b.x; });
 
     return newMap;
 }
@@ -280,5 +289,29 @@ void ColorMapEditorDialog::on_spinBoxChanged(double value) {
     // Включаем перерисовку обратно
     ui->tableWidget->setUpdatesEnabled(true);
 }
+void ColorMapEditorDialog::on_lineEditChanged(const QString& line) {
+    QString name = line.trimmed();
+    if (name.isEmpty()) {
+        const auto maps = Visualize::ColorMapManager::instance().getAllMaps();
+        int         suffix = 1;
 
+        while (true) {
+            const QString candidate = suffix == 1 ? QStringLiteral("Custom")
+                                                  : QStringLiteral("Custom_%1").arg(suffix);
+            const bool isUsed = std::any_of(maps.cbegin(), maps.cend(), [&candidate](const auto& map) {
+                return map.name.compare(candidate, Qt::CaseInsensitive) == 0;
+            });
+            if (!isUsed) {
+                name = candidate;
+                break;
+            }
+            ++suffix;
+        }
+
+        QSignalBlocker blocker(ui->lineEdit_colormap_name);
+        ui->lineEdit_colormap_name->setText(name);
+    }
+
+    m_baseMap.name = name;
+}
 } // namespace GViS::UI

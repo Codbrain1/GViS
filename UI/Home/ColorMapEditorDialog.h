@@ -17,9 +17,7 @@ class ColorMapEditorDialog : public QDialog {
   public:
     enum class Mode { Create, Edit };
 
-    explicit ColorMapEditorDialog(const GViS::Visualize::ColorMap& baseMap,
-                                  Mode                             mode,
-                                  QWidget*                         parent = nullptr);
+    explicit ColorMapEditorDialog(const GViS::Visualize::ColorMap& baseMap, Mode mode, QWidget* parent = nullptr);
     ~ColorMapEditorDialog();
     Visualize::ColorMap getEditedMap() const;
   signals:
@@ -35,6 +33,7 @@ class ColorMapEditorDialog : public QDialog {
     void on_saveButton_clicked();
     void on_invertButton_clicked();
     void on_spinBoxChanged(double value);
+    void on_lineEditChanged(const QString& line);
 
   private:
     Ui::ColorMapEditorDialog* ui;

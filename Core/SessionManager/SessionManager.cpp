@@ -23,7 +23,7 @@ QJsonObject colorMapToJson(const GViS::Visualize::ColorMap& map) {
     QJsonObject mapJson;
     mapJson.insert(QStringLiteral("id"), map.id.toString());
     mapJson.insert(QStringLiteral("name"), map.name);
-    mapJson.insert(QStringLiteral("filePath"), map.filePath);
+    // mapJson.insert(QStringLiteral("filePath"), map.filePath);
     mapJson.insert(QStringLiteral("isPreset"), map.isPreset);
 
     QJsonArray pointsJson;
@@ -46,9 +46,9 @@ std::optional<GViS::Visualize::ColorMap> colorMapFromJson(const QJsonObject& jso
     }
 
     GViS::Visualize::ColorMap map;
-    map.id       = QUuid::fromString(json.value(QStringLiteral("id")).toString());
-    map.name     = json.value(QStringLiteral("name")).toString();
-    map.filePath = json.value(QStringLiteral("filePath")).toString();
+    map.id   = QUuid::fromString(json.value(QStringLiteral("id")).toString());
+    map.name = json.value(QStringLiteral("name")).toString();
+    // map.filePath = json.value(QStringLiteral("filePath")).toString();
     map.isPreset = json.value(QStringLiteral("isPreset")).toBool(false);
 
     const QJsonArray pointsJson = json.value(QStringLiteral("points")).toArray();

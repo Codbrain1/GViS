@@ -226,6 +226,31 @@
         <translation>Импортировать эксперимент</translation>
     </message>
     <message>
+        <location filename="../../UI/Home/LayerExplorerWidget.cpp" line="324"/>
+        <source>Скрыть все элементы</source>
+        <translation>Скрыть все элементы</translation>
+    </message>
+    <message>
+        <location filename="../../UI/Home/LayerExplorerWidget.cpp" line="325"/>
+        <source>Показать все элементы</source>
+        <translation>Показать все элементы</translation>
+    </message>
+    <message>
+        <location filename="../../UI/Home/LayerExplorerWidget.cpp" line="326"/>
+        <source>Скрыть выбранные элементы</source>
+        <translation>Скрыть выбранные элементы</translation>
+    </message>
+    <message>
+        <location filename="../../UI/Home/LayerExplorerWidget.cpp" line="327"/>
+        <source>Показать выбранные элементы</source>
+        <translation>Показать выбранные элементы</translation>
+    </message>
+    <message>
+        <location filename="../../UI/Home/LayerExplorerWidget.cpp" line="328"/>
+        <source>Скрыть невыбранные элементы</source>
+        <translation>Скрыть невыбранные элементы</translation>
+    </message>
+    <message>
         <location filename="../../UI/Home/LayerExplorerWidget.cpp" line="635"/>
         <source>Удалить эксперимент</source>
         <translation>Удалить эксперимент</translation>
