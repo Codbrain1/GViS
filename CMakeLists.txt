@@ -14,11 +14,22 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)#обязательный стандарт я
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_EXTENSIONS OFF) #отключение расширений компилятора
 set(IFW_APPLICATIONS_DIR "@ApplicationsDir@")
+set(IFW_PACKAGE_VERSION "${PROJECT_VERSION}")
+if (NOT PROJECT_VERSION_PATCH)
+    set(IFW_PACKAGE_VERSION "${PROJECT_VERSION}.0")
+endif()
+string(TIMESTAMP IFW_RELEASE_DATE "%Y-%m-%d")
 
 configure_file(
     "${CMAKE_SOURCE_DIR}/installer/config/config.xml.in"
     "${CMAKE_SOURCE_DIR}/installer/config/config.xml"
      @ONLY
+)
+
+configure_file(
+    "${CMAKE_SOURCE_DIR}/installer/packages/com.gvis.app/meta/package.xml.in"
+    "${CMAKE_SOURCE_DIR}/installer/packages/com.gvis.app/meta/package.xml"
+    @ONLY
 )
 
 option(ENABLE_TESTS "Build Tests" ON) #опция переключения между тестами

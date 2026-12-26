@@ -62,7 +62,12 @@ if ($Build) {
     }
 }
 
-New-Item -ItemType Directory -Force -Path $packageData | Out-Null
+if (Test-Path -LiteralPath $packageData) {
+    Get-ChildItem -LiteralPath $packageData -Force | Remove-Item -Recurse -Force
+} else {
+    New-Item -ItemType Directory -Force -Path $packageData | Out-Null
+}
+
 & $cmakeCommand --install $BuildDir --config $Configuration --prefix $packageData
 if ($LASTEXITCODE -ne 0) {
     throw "Installing the Release files into the IFW package failed with exit code $LASTEXITCODE"

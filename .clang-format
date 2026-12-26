@@ -89,7 +89,6 @@ IncludeCategories:
     Priority:        2
   - Regex:           '^<Q'
     Priority:        3
-    Priority:        4
   - Regex:           '.*'
     Priority:        5
 # Для #pragma omp — не трогать

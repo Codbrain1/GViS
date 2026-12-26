@@ -14,6 +14,21 @@ TimeLineWidget::TimeLineWidget(Core::AppCore* app, QWidget* parent)
     : QWidget(parent), ui(new Ui::TimeLineWidget), m_app(app) {
     ui->setupUi(this);
 
+    // Keep the layout from resizing the slider when the timestamp text changes width.
+    const QFontMetrics labelMetrics(ui->label_Snapshot->font());
+    const QString       maxLabel = tr("Снимок: %1/%2 (T=%3 млн лет)")
+                               .arg(QString(6, QLatin1Char('8')))
+                               .arg(QString(6, QLatin1Char('8')))
+                               .arg(QString(15, QLatin1Char('8')));
+    ui->label_Snapshot->setMinimumWidth(labelMetrics.horizontalAdvance(maxLabel));
+    ui->label_Snapshot->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+    ui->toolButtonPrev->setAutoRepeat(true);
+    ui->toolButtonPrev->setAutoRepeatDelay(400);
+    ui->toolButtonPrev->setAutoRepeatInterval(100);
+    ui->toolButtonNext->setAutoRepeat(true);
+    ui->toolButtonNext->setAutoRepeatDelay(400);
+    ui->toolButtonNext->setAutoRepeatInterval(100);
+
     connect(m_app->videoController(),
             &GViS::Core::Controllers::VideoController::snapshotsListSizeChanged,
             this,
@@ -101,10 +116,8 @@ void TimeLineWidget::setTextTimeLabelTextInternal() {
     int    value     = ui->TimeSlider->value();
     double timestamp = m_app->videoController()->getSnapshotTimeByIndex(value - 1);
 
-    QString snapshotString = QString(tr("Снимок: %1/%2 (T=%3 миллионов лет)"))
-                                 .arg(value)
-                                 .arg(ui->TimeSlider->maximum())
-                                 .arg(timestamp);
+    QString snapshotString =
+        QString(tr("Снимок: %1/%2 (T=%3 млн лет)")).arg(value).arg(ui->TimeSlider->maximum()).arg(timestamp);
     ui->label_Snapshot->setText(snapshotString);
 }
 void TimeLineWidget::handleChangeEtalonSnapshot(const QList<QUuid>& list) {

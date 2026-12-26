@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package>
+    <DisplayName>GViS Visualization Tool</DisplayName>
+    <Description>Визуализатор астрофизических данных</Description>
+    <Name>com.gvis.app</Name>
+    <Version>@IFW_PACKAGE_VERSION@</Version>
+    <ReleaseDate>@IFW_RELEASE_DATE@</ReleaseDate>
+    <Default>true</Default>
+    <Essential>false</Essential>
+    <Script>installscript.qs</Script>
+    <UserInterfaces>
+        <UserInterface>ThemeWidget.ui</UserInterface>
+    </UserInterfaces>
+    <Translations>
+        <Translation>en.qm</Translation>
+        <Translation>ru.qm</Translation>
+    </Translations>
+</Package>

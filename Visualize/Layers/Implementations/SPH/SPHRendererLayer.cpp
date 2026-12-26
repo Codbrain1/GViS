@@ -5,6 +5,7 @@
 #include "Physics/DimensionConverter/PhysicalUnits.h"
 #include <algorithm>
 #include <cmath>
+#include <memory>
 
 namespace GViS::Visualize::Layers {
 
@@ -123,25 +124,26 @@ void SPHRendererLayer::ensureAccumFBO(const QSize& size) {
 
 void SPHRendererLayer::uploadBuffers(QOpenGLFunctions_3_3_Core* gl) {
     auto node = m_dataNode.lock();
-    if (!node || !m_settings)
+    if (!node || !m_settings || !node->data)
         return;
 
-    const auto& particleData = node->data->particleData();
+
+    const auto         nodeData     = std::shared_ptr(node->data);
+    const auto&        particleData = nodeData->particleData();
     QVector<QVector3D> positions;
     std::visit(
         [&positions](const auto& values) {
             positions.reserve(static_cast<qsizetype>(values.size()));
             for (const auto& value : values) {
                 const float z = value.size() == 3 ? static_cast<float>(value[2]) : 0.0f;
-                positions.append(QVector3D(static_cast<float>(value[0]),
-                                           static_cast<float>(value[1]),
-                                           z));
+                positions.append(
+                    QVector3D(static_cast<float>(value[0]), static_cast<float>(value[1]), z));
             }
         },
         particleData.getPositions());
 
     QVector<float> scalars;
-    auto               normMode = SPHPointsLayerSettings::NormalizationMode::Unknown;
+    auto           normMode = SPHPointsLayerSettings::NormalizationMode::Unknown;
 
     if (!m_settings->colorByField().isEmpty()) {
         if (const auto* field = particleData.getField(m_settings->colorByField())) {
@@ -364,11 +366,10 @@ void SPHRendererLayer::computeBounds() {
         [this](const auto& values) {
             if (values.empty())
                 return;
-            m_boundsMin = m_boundsMax = QVector3D(static_cast<float>(values[0][0]),
-                                                  static_cast<float>(values[0][1]),
-                                                  values[0].size() == 3
-                                                      ? static_cast<float>(values[0][2])
-                                                      : 0.0f);
+            m_boundsMin = m_boundsMax =
+                QVector3D(static_cast<float>(values[0][0]),
+                          static_cast<float>(values[0][1]),
+                          values[0].size() == 3 ? static_cast<float>(values[0][2]) : 0.0f);
             for (const auto& value : values) {
                 const float z = value.size() == 3 ? static_cast<float>(value[2]) : 0.0f;
                 m_boundsMin.setX(std::min(m_boundsMin.x(), static_cast<float>(value[0])));

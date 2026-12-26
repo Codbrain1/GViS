@@ -231,6 +231,11 @@
         <translation>Удалить эксперимент</translation>
     </message>
     <message>
+        <location filename="../../UI/Home/LayerExplorerWidget.cpp" line="644"/>
+        <source>Задать перевод в размерные величины</source>
+        <translation>Задать перевод в размерные величины</translation>
+    </message>
+    <message>
         <location filename="../../UI/Home/LayerExplorerWidget.cpp" line="643"/>
         <source>Выбрать для исследования</source>
         <translation>Выбрать для исследования</translation>
@@ -527,8 +532,8 @@
     </message>
     <message>
         <location filename="../../UI/Home/TimeLineWidget.ui" line="49"/>
-        <source>Снимок: 0/0 (T=0 миллионов лет)</source>
-        <translation>Снимок: 0/0 (T=0 миллионов лет)</translation>
+        <source>Снимок: 0/0 (T=0 млн лет)</source>
+        <translation>Снимок: 0/0 (T=0 млн лет)</translation>
     </message>
 </context>
 <context>

@@ -46,7 +46,7 @@
      <item>
       <widget class="QLabel" name="label_Snapshot">
        <property name="text">
-        <string>Снимок: 0/0 (T=0 миллионов лет)</string>
+        <string>Снимок: 0/0 (T=0 млн лет)</string>
        </property>
       </widget>
      </item>

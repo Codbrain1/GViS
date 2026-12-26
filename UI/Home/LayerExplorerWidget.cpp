@@ -919,10 +919,15 @@ void LayerExplorerWidget::selectAndImportFilesInternal(const SelectExperimentDia
 }
 
 void LayerExplorerWidget::handleAddExperiment() {
-    // Запрашиваем директорию эксперимента
-    QString dirPath = QFileDialog::getExistingDirectory(this, tr("Выберите папку эксперимента"), m_root_path);
-    if (dirPath.isEmpty())
+    QFileDialog dialog(this, tr("Выберите папку эксперимента"), m_root_path);
+    dialog.setFileMode(QFileDialog::Directory);
+    dialog.setOption(QFileDialog::ShowDirsOnly, true);
+
+    if (dialog.exec() != QDialog::Accepted || dialog.selectedFiles().isEmpty())
         return;
+
+    const QString dirPath = dialog.selectedFiles().first();
+    m_root_path           = dialog.directory().absolutePath();
 
     if (m_app && m_app->importController()) {
         m_app->importController()->importExperiment(dirPath, m_currentVersion);

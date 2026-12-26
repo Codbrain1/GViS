@@ -85,10 +85,10 @@ void AppCore::initialize() {
             &Controllers::ImportController::nodeImported,
             m_layerController.get(),
             &Controllers::LayerController::createDefaultLayers);
-    connect(m_importController.get(),
-            &Controllers::ImportController::nodeDataLoaded,
+    connect(m_objectRegistry.get(),
+            &ObjectRegistry::nodeDataUpdated,
             m_layerController.get(),
-            &Controllers::LayerController::onNodeDataLoaded);
+            &Controllers::LayerController::onNodeDataUpdated);
     connect(m_experimentController.get(),
             &Controllers::ExperimentController::markSessionDirty,
             m_importController.get(),

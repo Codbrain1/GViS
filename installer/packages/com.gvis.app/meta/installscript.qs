@@ -2,6 +2,15 @@ function Component() {
 }
 
 Component.prototype.createOperations = function() {
+    if (systemInfo.productType === "windows") {
+        component.addOperation(
+            "Execute",
+            "cmd.exe",
+            "/C",
+            "taskkill /F /IM GViS.exe >nul 2>&1 || exit /B 0"
+        );
+    }
+
     component.createOperations();
 
     if (systemInfo.productType === "windows") {

@@ -4,7 +4,7 @@
     <Description>Визуализатор астрофизических данных</Description>
     <Name>com.gvis.app</Name>
     <Version>1.4.0</Version>
-    <ReleaseDate>2026-12-22</ReleaseDate>
+    <ReleaseDate>2026-12-26</ReleaseDate>
     <Default>true</Default>
     <Essential>false</Essential>
     <Script>installscript.qs</Script>

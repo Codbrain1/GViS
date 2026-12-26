@@ -111,8 +111,17 @@ void LayerController::onNodeSelectionActivated(const QUuid& nodeId) {
 }
 
 void LayerController::onNodeDataLoaded(const QUuid& nodeId) {
+    onNodeDataUpdated(nodeId);
+}
+
+void LayerController::onNodeDataUpdated(const QUuid& nodeId) {
     if (!m_layerManager)
         return;
+
+    if (m_viewManager && m_objectRegistry) {
+        if (const auto experiment = m_objectRegistry->getExperimentForNode(nodeId))
+            m_viewManager->setActiveExperiment(experiment->profile);
+    }
 
     m_layerManager->updateNodeMasterSettings(nodeId);
     emit sceneUpdateRequested();

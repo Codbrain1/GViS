@@ -33,6 +33,7 @@ class LayerController final : public QObject {
     void removeLayer(const QUuid& layerId);
     void setVisible(const QUuid& layerId, bool visible);
     void onNodeSelectionActivated(const QUuid& nodeId);
+    void onNodeDataUpdated(const QUuid& nodeId);
     void onNodeDataLoaded(const QUuid& nodeId);
 
   signals:
