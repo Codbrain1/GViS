@@ -130,6 +130,27 @@ class TestImportController : public QObject {
         QVERIFY(node->data != nullptr);
     }
 
+    void testDoesNotImportTheSameFileTwiceWhileFirstImportIsPending() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString path = createGasBin(directory.filePath("Gas_duplicate.bin"), 1.25);
+
+        QSignalSpy finishedSpy(m_dataManager.get(), &DataManager::ioFinished);
+        QSignalSpy startedSpy(m_dataManager.get(), &DataManager::ioStarted);
+        QSignalSpy duplicateSpy(m_controller.get(), &ImportController::duplicateFileSkipped);
+        m_controller->importFiles({path, directory.filePath("./Gas_duplicate.bin")});
+        m_controller->importFiles({path});
+
+        QCOMPARE(startedSpy.count(), 1);
+        QCOMPARE(duplicateSpy.count(), 2);
+        QTRY_COMPARE(finishedSpy.count(), 1);
+        QTRY_COMPARE(m_registry->nodeCount(), 1);
+        QCOMPARE(m_registry->getAllNodes().front()->path, path);
+        m_controller->importFiles({directory.filePath("./Gas_duplicate.bin")});
+        QCOMPARE(startedSpy.count(), 1);
+        QCOMPARE(duplicateSpy.count(), 3);
+    }
+
     void testReadsBatchMetadataWithoutImportingData() {
         QTemporaryDir directory;
         QVERIFY(directory.isValid());

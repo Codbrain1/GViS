@@ -5,6 +5,8 @@
 #include <qloggingcategory.h>
 #include <qobject.h>
 #include <quuid.h>
+#include <QDir>
+#include <QFileInfo>
 #include "Physics/Math/MetaDataCalculating.h"
 #include <memory>
 
@@ -20,6 +22,7 @@ void ObjectRegistry::registerNode(std::shared_ptr<DataNode> node) {
         return;
     }
     m_nodes.insert(node->id, node);
+    indexNodePath(node);
     if (node->data != nullptr) {
         node->stats = GViS::Physics::Math::calculateMetaData(node->data, node->stats.timestamp);
         touchNodeInMemory(node->id);
@@ -31,8 +34,8 @@ void ObjectRegistry::registerNode(std::shared_ptr<DataNode> node) {
 void ObjectRegistry::registerNodeToSnapshot(std::shared_ptr<DataNode> node, const QUuid& parentSnapshotId) {
     if (!node || m_nodes.contains(node->id))
         return;
-
     m_nodes.insert(node->id, node);
+    indexNodePath(node);
     if (node->data != nullptr) {
         node->stats = GViS::Physics::Math::calculateMetaData(node->data, node->stats.timestamp);
         touchNodeInMemory(node->id);
@@ -46,6 +49,11 @@ void ObjectRegistry::registerNodeToSnapshot(std::shared_ptr<DataNode> node, cons
 void ObjectRegistry::registerNodeToExperiment(std::shared_ptr<DataNode> node, const QUuid& experimentId) {
     if (!node)
         return;
+
+    if (m_nodes.contains(node->id) || (!node->path.isEmpty() && findNodeByFilePath(node->path))) {
+        qCWarning(LogCore) << "Registry: Attempt to add duplicate file to experiment:" << node->path;
+        return;
+    }
 
     auto targetExperiment = m_experiments.value(experimentId);
     if (!targetExperiment) {
@@ -141,6 +149,39 @@ std::shared_ptr<DataNode> ObjectRegistry::getNode(const QUuid& id) const {
     return m_nodes.value(id, nullptr);
 }
 
+QString ObjectRegistry::filePathKey(const QString& filePath) {
+    if (filePath.isEmpty())
+        return {};
+    const QFileInfo info(filePath);
+    QString key = QDir::cleanPath(info.absoluteFilePath());
+#ifdef Q_OS_WIN
+    key = key.toCaseFolded();
+#endif
+    return key;
+}
+
+std::shared_ptr<DataNode> ObjectRegistry::findNodeByFilePath(const QString& filePath) const {
+    const QString normalizedPath = filePathKey(filePath);
+    if (normalizedPath.isEmpty())
+        return nullptr;
+    const auto nodeId = m_nodesByPath.value(normalizedPath);
+    return nodeId.isNull() ? nullptr : m_nodes.value(nodeId, nullptr);
+}
+
+void ObjectRegistry::indexNodePath(const std::shared_ptr<DataNode>& node) {
+    if (!node || node->path.isEmpty())
+        return;
+    m_nodesByPath.insert(filePathKey(node->path), node->id);
+}
+
+void ObjectRegistry::unindexNodePath(const std::shared_ptr<DataNode>& node) {
+    if (!node || node->path.isEmpty())
+        return;
+    const QString key = filePathKey(node->path);
+    if (m_nodesByPath.value(key) == node->id)
+        m_nodesByPath.remove(key);
+}
+
 std::shared_ptr<Snapshot> ObjectRegistry::getSnapshot(const QUuid& id) const {
     return m_snapshots.value(id, nullptr);
 }
@@ -199,6 +240,7 @@ void ObjectRegistry::removeObject(const QUuid& id) {
                     continue;
 
                 // Стираем ноду из глобального реестра и LRU (прямые O(1) операции)
+                unindexNodePath(node);
                 m_nodes.remove(node->id);
                 if (m_lruMap.contains(node->id)) {
                     m_lruList.erase(m_lruMap[node->id]);
@@ -238,6 +280,7 @@ void ObjectRegistry::removeObject(const QUuid& id) {
                 continue;
 
             m_nodes.remove(node->id);
+            unindexNodePath(node);
             if (m_lruMap.contains(node->id)) {
                 m_lruList.erase(m_lruMap[node->id]);
                 m_lruMap.remove(node->id);
@@ -272,6 +315,7 @@ void ObjectRegistry::removeObject(const QUuid& id) {
             m_lruMap.remove(id);
         }
 
+        unindexNodePath(m_nodes.value(id));
         m_nodes.remove(id);
         emit objectRemoved(id);
         qCInfo(LogCore) << "Registry: Single node removed:" << id;
@@ -375,6 +419,7 @@ void ObjectRegistry::touchNodeInMemory(const QUuid& id) {
 
 void ObjectRegistry::clear() {
     m_nodes.clear();
+    m_nodesByPath.clear();
     m_snapshots.clear();
     m_experiments.clear();
     m_lruList.clear();

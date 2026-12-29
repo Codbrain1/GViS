@@ -1,0 +1,485 @@
+/* =====================================================================
+   1. Базовые настройки и окна
+   ===================================================================== */
+QWidget {
+    color: palette(WindowText);
+    background-color: palette(Window);
+}
+
+QMainWindow,
+QDialog,
+QWizard,
+QDockWidget,
+QDockWidget > QWidget,
+QGroupBox {
+    background-color: palette(Window);
+}
+
+QDockWidget::title,
+QStatusBar {
+    background-color: palette(Window);
+    color: palette(WindowText);
+}
+
+QMainWindow::separator {
+    background-color: palette(Mid);
+    width: 4px;
+    height: 4px;
+}
+
+QMainWindow::separator:hover {
+    background-color: #5A7CFF;
+}
+
+QStatusBar {
+    border-top: 1px solid palette(Mid);
+}
+
+/* =====================================================================
+   2. Меню и строка меню
+   ===================================================================== */
+QMenuBar {
+    background-color: palette(Window);
+    color: palette(WindowText);
+    spacing: 2px;
+}
+
+QMenuBar::item {
+    color: palette(WindowText);
+    background: transparent;
+    padding: 4px 10px;
+    border-radius: 4px;
+}
+
+QMenuBar::item:selected {
+    background-color: palette(Midlight);
+}
+
+QMenu {
+    background-color: palette(Window);
+    color: palette(WindowText);
+    border: 1px solid palette(Mid);
+    border-radius: 6px;
+    padding: 4px 0px;
+}
+
+QMenu::item {
+    min-height: 24px;
+    padding: 5px 24px 5px 12px;
+    color: palette(WindowText);
+}
+
+QMenu::item:selected {
+    background-color: #5A7CFF;
+    color: #FFFFFF;
+}
+
+QMenu::separator {
+    height: 1px;
+    background-color: palette(Mid);
+    margin: 4px 8px;
+}
+
+/* =====================================================================
+   3. Кнопки (QPushButton и QToolButton)
+   ===================================================================== */
+QPushButton {
+    color: #FFFFFF;
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 1, y2: 1,
+        stop: 0 #00D4FF,
+        stop: 0.5 #5A7CFF,
+        stop: 1 #7B3FE4
+    );
+    border: 1px solid #5A7CFF;
+    border-radius: 8px;
+    min-height: 24px;
+    padding: 2px 10px;
+}
+
+QPushButton:hover {
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 1, y2: 1,
+        stop: 0 #1AB8FF,
+        stop: 0.5 #7B3FE4,
+        stop: 1 #9D4EDD
+    );
+    border-color: #B87CFF;
+}
+
+QPushButton:pressed {
+    background: #7B3FE4;
+}
+
+QPushButton:disabled {
+    color: palette(placeholder-text);
+    background: palette(Button);
+    border-color: palette(Mid);
+}
+
+QToolButton {
+    color: palette(WindowText);
+    background-color: palette(Window);
+    border: 1px solid palette(Mid);
+    border-radius: 6px;
+    min-width: 22px;
+    min-height: 22px;
+    padding: 1px 2px;
+    icon-size: 16px 16px;
+}
+
+QToolButton[popupMode="1"],
+QToolButton[popupMode="2"] {
+    padding-right: 14px;
+}
+
+QToolButton::menu-indicator {
+    subcontrol-origin: padding;
+    subcontrol-position: right center;
+    right: 3px;
+    width: 8px;
+    height: 8px;
+}
+
+QToolButton:hover {
+    background-color: palette(Highlight);
+    color: #FFFFFF;
+    border-color: palette(Highlight);
+}
+
+QToolButton:checked {
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 1, y2: 1,
+        stop: 0 #00D4FF,
+        stop: 0.5 #5A7CFF,
+        stop: 1 #7B3FE4
+    );
+    color: #FFFFFF;
+    border-color: #7B3FE4;
+}
+
+QToolButton:pressed {
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 1, y2: 1,
+        stop: 0 #5A7CFF,
+        stop: 1 #9D4EDD
+    );
+    color: #FFFFFF;
+    border-color: #B87CFF;
+}
+
+/* =====================================================================
+   4. Панель инструментов (QToolBar)
+   ===================================================================== */
+QToolBar {
+    background-color: palette(Window);
+    color: palette(WindowText);
+    border-bottom: 1px solid palette(Mid);
+    padding: 2px 4px;
+    spacing: 4px;
+}
+
+QToolBar::separator {
+    width: 8px;
+    background: transparent;
+}
+
+QToolBar QToolButton {
+    min-width: 24px;
+    min-height: 24px;
+    max-height: 28px;
+    padding: 2px 4px;
+    margin: 0px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    icon-size: 16px 16px;
+}
+
+QToolBar QToolButton[popupMode="1"],
+QToolBar QToolButton[popupMode="2"] {
+    padding-right: 14px;
+}
+
+QToolBar QToolButton:hover {
+    background-color: palette(Highlight);
+    color: #FFFFFF;
+    border-color: palette(Mid);
+}
+
+QToolBar QToolButton:checked {
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 1, y2: 1,
+        stop: 0 #00D4FF,
+        stop: 0.5 #5A7CFF,
+        stop: 1 #7B3FE4
+    );
+    color: #FFFFFF;
+    border-color: #7B3FE4;
+}
+
+QToolBar QComboBox,
+QToolBar QSpinBox,
+QToolBar QDoubleSpinBox {
+    min-height: 24px;
+    max-height: 28px;
+    min-width: 70px;
+    padding: 0px 6px;
+}
+
+/* =====================================================================
+   5. Поля ввода и выпадающие списки
+   ===================================================================== */
+QLineEdit,
+QComboBox,
+QSpinBox,
+QDoubleSpinBox {
+    color: palette(Text);
+    background-color: palette(AlternateBase);
+    border: 1px solid palette(Mid);
+    border-radius: 8px;
+    min-height: 28px;
+    padding: 0px 30px 0px 9px;
+}
+
+/* Keep the arrow subcontrols explicit: otherwise the editor can receive the
+   click when a stylesheet replaces the native spin box frame. */
+QSpinBox::up-button,
+QDoubleSpinBox::up-button,
+QSpinBox::down-button,
+QDoubleSpinBox::down-button {
+    subcontrol-origin: border;
+    width: 28px;
+    height: 14px;
+    border-left: 1px solid palette(Mid);
+    background-color: palette(Base);
+}
+
+QSpinBox::up-button,
+QDoubleSpinBox::up-button {
+    subcontrol-position: top right;
+    border-top-right-radius: 7px;
+    image: url(:/icons/spinbox_up.svg);
+}
+
+QSpinBox::down-button,
+QDoubleSpinBox::down-button {
+    subcontrol-position: bottom right;
+    border-bottom-right-radius: 7px;
+    image: url(:/icons/spinbox_down.svg);
+}
+
+QSpinBox::up-button:hover,
+QDoubleSpinBox::up-button:hover,
+QSpinBox::down-button:hover,
+QDoubleSpinBox::down-button:hover {
+    background-color: palette(Midlight);
+}
+
+QSpinBox::up-button:pressed,
+QDoubleSpinBox::up-button:pressed,
+QSpinBox::down-button:pressed,
+QDoubleSpinBox::down-button:pressed {
+    background-color: #5A7CFF;
+}
+
+QSpinBox::up-button:disabled,
+QDoubleSpinBox::up-button:disabled,
+QSpinBox::down-button:disabled,
+QDoubleSpinBox::down-button:disabled {
+    background-color: palette(AlternateBase);
+}
+
+QLineEdit:focus,
+QComboBox:focus,
+QSpinBox:focus,
+QDoubleSpinBox:focus {
+    border: 1px solid #00D4FF;
+}
+
+QComboBox QAbstractItemView {
+    background-color: palette(Base);
+    color: palette(Text);
+    border: 1px solid #5A7CFF;
+    border-radius: 6px;
+    selection-background-color: #5A7CFF;
+    selection-color: #FFFFFF;
+    outline: 0;
+}
+
+QComboBox QAbstractItemView::item {
+    min-height: 24px;
+    padding: 4px 10px;
+}
+
+/* =====================================================================
+   6. Вкладки (QTabWidget / QTabBar)
+   ===================================================================== */
+QTabBar::tab {
+    color: palette(WindowText);
+    background-color: palette(Window);
+    padding: 5px 6px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+}
+
+QTabBar::tab:selected {
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 1, y2: 1,
+        stop: 0 #00D4FF,
+        stop: 0.5 #5A7CFF,
+        stop: 1 #7B3FE4
+    );
+    color: #FFFFFF;
+    border-color: #7B3FE4;
+}
+
+QTabWidget::pane {
+    border: 1px solid palette(Mid);
+    border-radius: 8px;
+    top: -1px;
+}
+
+/* =====================================================================
+   7. Списки, деревья, таблицы
+   ===================================================================== */
+QAbstractItemView,
+QListView,
+QTreeView,
+QTableView {
+    background-color: palette(Base);
+    alternate-background-color: palette(AlternateBase);
+    color: palette(Text);
+    border: 1px solid palette(Mid);
+    border-radius: 8px;
+}
+
+QAbstractItemView::item:selected,
+QTableView::item:selected,
+QTreeView::item:selected {
+    background-color: #5A7CFF;
+    color: #FFFFFF;
+}
+
+QHeaderView::section {
+    color: palette(WindowText);
+    background-color: palette(AlternateBase);
+    border: 1px solid palette(Mid);
+    padding: 5px 8px;
+    border-radius: 6px;
+}
+
+/* =====================================================================
+   8. Чекбоксы, радиокнопки, группы
+   ===================================================================== */
+QCheckBox,
+QRadioButton {
+    color: palette(WindowText);
+    spacing: 6px;
+}
+
+QGroupBox {
+    color: palette(WindowText);
+    border: 1px solid palette(Mid);
+    border-radius: 8px;
+    margin-top: 10px;
+    padding-top: 10px;
+}
+
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 10px;
+    padding: 0px 4px;
+    color: #B87CFF;
+}
+
+/* =====================================================================
+   9. Слайдеры, скроллбары, прогрессбар
+   ===================================================================== */
+QSlider::groove:horizontal {
+    height: 6px;
+    background-color: palette(Mid);
+    border-radius: 3px;
+}
+
+QSlider::handle:horizontal {
+    width: 16px;
+    margin: -5px 0;
+    border-radius: 8px;
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 1, y2: 1,
+        stop: 0 #00D4FF,
+        stop: 1 #7B3FE4
+    );
+}
+
+QSlider::groove:vertical {
+    width: 6px;
+    background-color: palette(Mid);
+    border-radius: 3px;
+}
+
+QSlider::handle:vertical {
+    height: 16px;
+    margin: 0 -5px;
+    border-radius: 8px;
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 1, y2: 1,
+        stop: 0 #00D4FF,
+        stop: 1 #7B3FE4
+    );
+}
+
+QScrollBar:vertical,
+QScrollBar:horizontal {
+    background-color: palette(Window);
+    border: none;
+}
+
+QScrollBar:vertical {
+    width: 12px;
+}
+
+QScrollBar:horizontal {
+    height: 12px;
+}
+
+QScrollBar::handle:vertical,
+QScrollBar::handle:horizontal {
+    background-color: #5A7CFF;
+    border-radius: 5px;
+    min-height: 24px;
+    min-width: 24px;
+}
+
+QScrollBar::handle:vertical:hover,
+QScrollBar::handle:horizontal:hover {
+    background-color: #9D4EDD;
+}
+
+QScrollBar::add-line,
+QScrollBar::sub-line,
+QScrollBar::add-page,
+QScrollBar::sub-page {
+    background: none;
+    border: none;
+}
+
+QProgressBar {
+    color: palette(WindowText);
+    background-color: palette(Midlight);
+    border: none;
+    border-radius: 8px;
+    min-height: 10px;
+    text-align: center;
+}
+
+QProgressBar::chunk {
+    background: qlineargradient(
+        x1: 0, y1: 0, x2: 1, y2: 0,
+        stop: 0 #00D4FF,
+        stop: 0.5 #5A7CFF,
+        stop: 1 #9D4EDD
+    );
+    border-radius: 8px;
+}

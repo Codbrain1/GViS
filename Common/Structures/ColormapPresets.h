@@ -1,6 +1,7 @@
 #pragma once
 #include <QList>
 #include <QMetaType>
+#include <QObject>
 #include <QString>
 #include <QUuid>
 #include <QVector>
@@ -10,12 +11,27 @@
 namespace GViS::Visualize {
 
 struct ColorPoint {
+    Q_GADGET
+    Q_PROPERTY(double x MEMBER x)
+    Q_PROPERTY(double r MEMBER r)
+    Q_PROPERTY(double g MEMBER g)
+    Q_PROPERTY(double b MEMBER b)
+
+  public:
     double x;       // Позиция на шкале (0.0 - 1.0)
     double r, g, b; // Цвет (0.0 - 1.0)
     bool   operator==(const ColorPoint&) const = default;
 };
 
 struct ColorMap {
+    Q_GADGET
+    Q_PROPERTY(QUuid id MEMBER id)
+    Q_PROPERTY(QString name MEMBER name)
+    Q_PROPERTY(QString filePath MEMBER filePath)
+    Q_PROPERTY(QVector<GViS::Visualize::ColorPoint> points MEMBER points)
+    Q_PROPERTY(bool isPreset MEMBER isPreset)
+
+  public:
     QUuid               id;
     QString             name;
     QString             filePath;
@@ -27,6 +43,7 @@ struct ColorMap {
 
 } // namespace GViS::Visualize
 
+Q_DECLARE_METATYPE(GViS::Visualize::ColorPoint)
 Q_DECLARE_METATYPE(GViS::Visualize::ColorMap)
 
 namespace GViS::Visualize {

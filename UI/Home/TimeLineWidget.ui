@@ -7,53 +7,53 @@
     <x>0</x>
     <y>0</y>
     <width>708</width>
-    <height>85</height>
+    <height>94</height>
    </rect>
   </property>
   <property name="windowTitle">
    <string>Form</string>
   </property>
-  <layout class="QHBoxLayout" name="horizontalLayout_2">
+  <layout class="QVBoxLayout" name="verticalLayout">
    <item>
-    <widget class="QToolButton" name="toolButtonPrev">
+    <widget class="QLabel" name="label_Snapshot">
      <property name="text">
-      <string>...</string>
-     </property>
-     <property name="icon">
-      <iconset theme="QIcon::ThemeIcon::MediaSeekBackward"/>
+      <string>Снимок: 0/0 (T=0 млн лет)</string>
      </property>
     </widget>
    </item>
    <item>
-    <widget class="QSlider" name="TimeSlider">
-     <property name="orientation">
-      <enum>Qt::Orientation::Horizontal</enum>
-     </property>
-    </widget>
-   </item>
-   <item>
-    <widget class="QToolButton" name="toolButtonNext">
-     <property name="text">
-      <string>...</string>
-     </property>
-     <property name="icon">
-      <iconset theme="QIcon::ThemeIcon::MediaSeekForward"/>
-     </property>
-    </widget>
-   </item>
-   <item>
-    <layout class="QVBoxLayout" name="verticalLayout_2">
+    <layout class="QHBoxLayout" name="horizontalLayout_2">
      <item>
-      <widget class="QLabel" name="label_Snapshot">
+      <widget class="QToolButton" name="toolButtonPrev">
        <property name="text">
-        <string>Снимок: 0/0 (T=0 млн лет)</string>
+        <string>...</string>
+       </property>
+       <property name="icon">
+        <iconset theme="QIcon::ThemeIcon::MediaSeekBackward"/>
        </property>
       </widget>
      </item>
      <item>
-      <widget class="QComboBox" name="comboBox"/>
+      <widget class="QSlider" name="TimeSlider">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QToolButton" name="toolButtonNext">
+       <property name="text">
+        <string>...</string>
+       </property>
+       <property name="icon">
+        <iconset theme="QIcon::ThemeIcon::MediaSeekForward"/>
+       </property>
+      </widget>
      </item>
     </layout>
+   </item>
+   <item>
+    <widget class="QComboBox" name="comboBox"/>
    </item>
   </layout>
  </widget>

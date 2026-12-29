@@ -3,12 +3,15 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <algorithm>
 
 #include "Common/Structures/ObjectRegistryStructures.h"
 #include "Core/LayerManager/LayerManager.h"
 #include "Core/ObjectRegistry/ObjectRegistry.h"
 #include "Core/SessionManager/SessionManager.h"
 #include "Core/ViewManager/ViewManager.h"
+#include "Visualize/ColorMapManager/ColorMapManagerSerializer.h"
+#include "Visualize/ColorMapManager/ColorMapManager.h"
 #include "Structures/SessionStructures.h"
 
 using namespace GViS::Core;
@@ -87,6 +90,20 @@ class TestSessionManager : public QObject {
         const auto restoredView = m_viewManager->getView(viewId);
         QVERIFY(restoredView);
         QCOMPARE(restoredView->viewType(), ViewType::QCustonPlot2D);
+    }
+
+    void testProjectStoresOnlyCustomColorMaps() {
+        GViS::Visualize::ColorMap custom;
+        custom.id     = QUuid::createUuid();
+        custom.name   = QStringLiteral("Custom");
+        custom.points = {{0.0, 0.0, 0.0, 0.0}, {1.0, 1.0, 1.0, 1.0}};
+        GViS::Visualize::ColorMapManager::instance().AddCustomMap(custom);
+
+        const auto dto = GViS::Visualize::ColorMapManagerSerializer::toDTO();
+        QVERIFY(std::all_of(dto.colorMaps.cbegin(), dto.colorMaps.cend(),
+                            [](const auto& map) { return !map.isPreset; }));
+        QVERIFY(std::any_of(dto.colorMaps.cbegin(), dto.colorMaps.cend(),
+                            [&custom](const auto& map) { return map.id == custom.id; }));
     }
 
     void testSaveFailsForEmptyPath() {

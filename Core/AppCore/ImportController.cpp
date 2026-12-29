@@ -50,6 +50,10 @@ ImportController::~ImportController() = default;
 void ImportController::initialize() {
     connect(m_dataManager, &Core::DataManager::fileReady, this, &ImportController::handleFileReady);
     connect(m_importFilesWorkflow.get(),
+            &ImportFilesWorkflow::duplicateFileSkipped,
+            this,
+            &ImportController::duplicateFileSkipped);
+    connect(m_importFilesWorkflow.get(),
             &ImportFilesWorkflow::taskStarted,
             this,
             [this](const QUuid&               taskId,
@@ -121,13 +125,11 @@ std::optional<QUuid> ImportController::getExperimentIdByNodePath(const QString& 
 }
 
 std::optional<QUuid> ImportController::getNodeIdByFilePath(const QString& filePath) const {
-    auto nodes = m_objectRegistry->getAllNodes();
-    for (const auto& node : nodes) {
-        if (node && node->path == filePath) {
-            return node->id;
-        }
-    }
-    return std::nullopt;
+    if (!m_objectRegistry)
+        return std::nullopt;
+
+    const auto node = m_objectRegistry->findNodeByFilePath(filePath);
+    return node ? std::optional<QUuid>(node->id) : std::nullopt;
 }
 
 std::shared_ptr<Core::DataNode> ImportController::getNodeById(const QUuid& nodeId) {
@@ -185,6 +187,12 @@ void ImportController::handleFileReady(const QUuid&         taskId,
                                          fileName,
                                          GViS::Physics::Math::calculateTimestamp(result.timestamp),
                                          type);
+
+    if (!result.path.isEmpty() && m_objectRegistry->findNodeByFilePath(result.path)) {
+        qCWarning(LogCore) << "Skipping duplicate imported file:" << result.path;
+        emit duplicateFileSkipped(result.path);
+        return;
+    }
 
     // Проверяем: мы восстанавливаем сохраненный проект или импортируем новые файлы?
     if (m_restoringNodes.contains(result.path)) {
@@ -253,6 +261,11 @@ void ImportController::handleMetadataBatchReady(const QUuid&                    
 
         const QString               fileName = QFileInfo(result.path).fileName();
         const Visualize::EntityType type     = IO::Utils::getEntityType(fileName);
+        if (m_objectRegistry->findNodeByFilePath(result.path)) {
+            emit duplicateFileSkipped(result.path);
+            continue;
+        }
+
         auto node = std::make_shared<Core::DataNode>(nullptr,
                                                      fileName,
                                                      GViS::Physics::Math::calculateTimestamp(result.timestamp),

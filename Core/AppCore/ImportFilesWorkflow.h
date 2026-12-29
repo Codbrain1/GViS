@@ -5,6 +5,7 @@
 #include <QList>
 #include <QMap>
 #include <QObject>
+#include <QSet>
 #include <QStringList>
 #include <QUuid>
 
@@ -29,6 +30,7 @@ class ImportFilesWorkflow final : public QObject {
                const QUuid&                targetExperimentId = {});
 
   signals:
+    void duplicateFileSkipped(const QString& filePath);
     void taskStarted(const QUuid&               taskId,
                      const QUuid&               experimentId,
                      int                        totalFiles,
@@ -49,6 +51,8 @@ class ImportFilesWorkflow final : public QObject {
     Core::ObjectRegistry*     m_objectRegistry;
     Core::FileSchemeRegistry* m_fileSchemeRegistry;
     QMap<QUuid, MetadataTask> m_metadataTasks;
+    QMap<QUuid, QSet<QString>> m_pendingPathsByTask;
+    QSet<QString> m_pendingPaths;
 };
 
 } // namespace GViS::Core::Controllers

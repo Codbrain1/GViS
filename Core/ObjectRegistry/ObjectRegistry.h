@@ -7,6 +7,7 @@
 #include <quuid.h>
 #include "objectregistry_export.h"
 #include <memory>
+#include <QHash>
 
 namespace GViS::Core {
 class OBJECTREGISTRY_EXPORT ObjectRegistry : public QObject {
@@ -60,6 +61,8 @@ class OBJECTREGISTRY_EXPORT ObjectRegistry : public QObject {
     void registerExperiment(std::shared_ptr<Experiment> experiment);
 
     std::shared_ptr<DataNode>   getNode(const QUuid& id) const;
+    static QString filePathKey(const QString& filePath);
+    std::shared_ptr<DataNode>   findNodeByFilePath(const QString& filePath) const;
     std::shared_ptr<DataNode>   getOrLoadNodeData(const QUuid& id);
     std::shared_ptr<Snapshot>   getSnapshot(const QUuid& id) const;
     std::shared_ptr<Experiment> getExperiment(const QUuid& id) const;
@@ -102,8 +105,11 @@ class OBJECTREGISTRY_EXPORT ObjectRegistry : public QObject {
     QMap<QUuid, std::list<QUuid>::iterator> m_lruMap;
 
     QMap<QUuid, std::shared_ptr<DataNode>>   m_nodes;
+    QHash<QString, QUuid>                    m_nodesByPath;
     QMap<QUuid, std::shared_ptr<Snapshot>>   m_snapshots;
     QMap<QUuid, std::shared_ptr<Experiment>> m_experiments;
     void                                     touchNodeInMemory(const QUuid& id);
+    void                                     indexNodePath(const std::shared_ptr<DataNode>& node);
+    void                                     unindexNodePath(const std::shared_ptr<DataNode>& node);
 };
 } // namespace GViS::Core

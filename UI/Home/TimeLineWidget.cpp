@@ -5,6 +5,7 @@
 #include "Core/AppCore/VideoController.h"
 #include "QAbstractItemView"
 #include "ui_TimeLineWidget.h"
+#include <QFontMetrics>
 #include <qloggingcategory.h>
 #include <qtoolbutton.h>
 
@@ -14,20 +15,44 @@ TimeLineWidget::TimeLineWidget(Core::AppCore* app, QWidget* parent)
     : QWidget(parent), ui(new Ui::TimeLineWidget), m_app(app) {
     ui->setupUi(this);
 
-    // Keep the layout from resizing the slider when the timestamp text changes width.
-    const QFontMetrics labelMetrics(ui->label_Snapshot->font());
-    const QString       maxLabel = tr("Снимок: %1/%2 (T=%3 млн лет)")
-                               .arg(QString(6, QLatin1Char('8')))
-                               .arg(QString(6, QLatin1Char('8')))
-                               .arg(QString(15, QLatin1Char('8')));
-    ui->label_Snapshot->setMinimumWidth(labelMetrics.horizontalAdvance(maxLabel));
-    ui->label_Snapshot->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+    updateSidePanelWidth();
+    ui->label_Snapshot->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+    ui->comboBox->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    ui->comboBox->setMinimumContentsLength(0);
+
     ui->toolButtonPrev->setAutoRepeat(true);
     ui->toolButtonPrev->setAutoRepeatDelay(400);
     ui->toolButtonPrev->setAutoRepeatInterval(100);
     ui->toolButtonNext->setAutoRepeat(true);
     ui->toolButtonNext->setAutoRepeatDelay(400);
     ui->toolButtonNext->setAutoRepeatInterval(100);
+
+    const int textHeight = QFontMetrics(ui->toolButtonPrev->font()).height();
+    const int buttonSize = qBound(22, textHeight + 8, 34);
+    const int iconSize = qBound(12, textHeight, 20);
+    const int layoutSpacing = qMax(2, textHeight / 5);
+    const int layoutMargin = qMax(4, textHeight / 3);
+
+    for (QToolButton* button : {ui->toolButtonPrev, ui->toolButtonNext}) {
+        button->setMinimumSize(buttonSize, buttonSize);
+        button->setMaximumSize(buttonSize, buttonSize);
+        button->setIconSize(QSize(iconSize, iconSize));
+    }
+    ui->horizontalLayout_2->setContentsMargins(layoutMargin,
+                                               layoutMargin,
+                                               layoutMargin,
+                                               layoutMargin);
+    ui->horizontalLayout_2->setSpacing(layoutSpacing);
+
+    ui->TimeSlider->setMinimumWidth(60);
+    ui->TimeSlider->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+
+    // Правильные индексы для 4 элементов в horizontalLayout_2:
+    // 0: toolButtonPrev, 1: TimeSlider, 2: toolButtonNext, 3: verticalLayout
+    ui->horizontalLayout_2->setStretch(0, 0);
+    ui->horizontalLayout_2->setStretch(1, 1);
+    ui->horizontalLayout_2->setStretch(2, 0);
+    ui->horizontalLayout_2->setStretch(3, 0);
 
     connect(m_app->videoController(),
             &GViS::Core::Controllers::VideoController::snapshotsListSizeChanged,
@@ -50,8 +75,6 @@ TimeLineWidget::TimeLineWidget(Core::AppCore* app, QWidget* parent)
             &GViS::Core::Controllers::VideoController::changedEtalonLayer,
             this,
             &TimeLineWidget::handleChangeEtalonSnapshot);
-
-    auto* popupView = ui->comboBox->view();
 
     connect(ui->comboBox, &QComboBox::activated, this, [this](int index) {
         if (index < 0)
@@ -119,6 +142,23 @@ void TimeLineWidget::setTextTimeLabelTextInternal() {
     QString snapshotString =
         QString(tr("Снимок: %1/%2 (T=%3 млн лет)")).arg(value).arg(ui->TimeSlider->maximum()).arg(timestamp);
     ui->label_Snapshot->setText(snapshotString);
+}
+
+void TimeLineWidget::updateSidePanelWidth() {
+    const QString maxSnapshotText = tr("Снимок: %1/%2 (T=%3 млн лет)")
+                                        .arg(QString(6, QLatin1Char('8')))
+                                        .arg(QString(6, QLatin1Char('8')))
+                                        .arg(QString(10, QLatin1Char('8')));
+    const int textWidth = QFontMetrics(ui->label_Snapshot->font())
+                              .horizontalAdvance(maxSnapshotText) + 16;
+    const int sideWidth = qMax(180, textWidth);
+
+    ui->label_Snapshot->setMinimumWidth(sideWidth);
+    ui->label_Snapshot->setMaximumWidth(sideWidth);
+    ui->comboBox->setMinimumWidth(sideWidth);
+    ui->comboBox->setMaximumWidth(sideWidth);
+    ui->verticalLayout->setSizeConstraint(QLayout::SetDefaultConstraint);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 }
 void TimeLineWidget::handleChangeEtalonSnapshot(const QList<QUuid>& list) {
     layerList = list;

@@ -31,5 +31,6 @@ class TimeLineWidget : public QWidget {
     Ui::TimeLineWidget* ui;
     Core::AppCore*      m_app;
     void                setTextTimeLabelTextInternal();
+    void                updateSidePanelWidth();
 };
 } // namespace GViS::UI

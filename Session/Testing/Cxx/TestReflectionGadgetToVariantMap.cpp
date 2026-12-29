@@ -4,6 +4,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QtTest>
+#include <Common/Structures/ColormapPresets.h>
+#include <Common/Structures/SessionStructures.h>
 #include "../TestGadgets.h"
 #include <Session/Reflection.h>
 
@@ -14,6 +16,7 @@ class ReflectionTest : public QObject {
     void testEmptyMapAndDefaults();
     void testQtValueTypes();
     void testNestedDtoRoundTrip();
+    void testColorMapSerialization();
     void testNullValuesAndMissingFields();
     void testLegacyJsonCompatibility();
 };
@@ -25,6 +28,10 @@ void ReflectionTest::initTestCase() {
     qRegisterMetaType<TestTypes::Status>("TestTypes::Status");
     qRegisterMetaType<QList<TestTypes::SimpleGadget>>("QList<TestTypes::SimpleGadget>");
     qRegisterMetaType<QHash<QString, int>>("QHash<QString, int>");
+    qRegisterMetaType<GViS::Visualize::ColorPoint>("GViS::Visualize::ColorPoint");
+    qRegisterMetaType<GViS::Visualize::ColorMap>("GViS::Visualize::ColorMap");
+    qRegisterMetaType<QVector<GViS::Visualize::ColorPoint>>(
+        "QVector<GViS::Visualize::ColorPoint>");
 }
 
 void ReflectionTest::testEmptyMapAndDefaults() {
@@ -78,6 +85,27 @@ void ReflectionTest::testNestedDtoRoundTrip() {
     QCOMPARE(restored.status(), original.status());
     QCOMPARE(restored.nested(), original.nested());
     QCOMPARE(restored.numbers(), original.numbers());
+}
+
+void ReflectionTest::testColorMapSerialization() {
+    GViS::Visualize::ColorMap original;
+    original.id       = QUuid::createUuid();
+    original.name     = QStringLiteral("Custom");
+    original.filePath = QStringLiteral("custom.json");
+    original.points   = {{0.0, 0.1, 0.2, 0.3}, {1.0, 0.9, 0.8, 0.7}};
+
+    const auto map = GViS::Reflection::gadgetToVariantMap(
+        GViS::Session::ColorMapManagerDTO{{}, {original}});
+    const auto colorMaps = map.value("colorMaps").toList();
+    QCOMPARE(colorMaps.size(), 1);
+    QVERIFY(colorMaps.first().toMap().contains("points"));
+    const auto json = QJsonDocument::fromVariant(map);
+    QVERIFY(!json.isNull());
+    QVERIFY(!json.object().value("colorMaps").toArray().first().isNull());
+
+    const auto restored = GViS::Reflection::variantMapToGadget<
+        GViS::Session::ColorMapManagerDTO>(map);
+    QCOMPARE(restored.colorMaps, QList<GViS::Visualize::ColorMap>{original});
 }
 
 void ReflectionTest::testNullValuesAndMissingFields() {

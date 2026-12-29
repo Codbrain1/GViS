@@ -72,6 +72,7 @@ class ImportController : public QObject {
     std::expected<Physics::PhysicalUnitsProfile, IO::ReadStatus>
     importIniFile(const QString& filePath);
   signals:
+    void duplicateFileSkipped(const QString& filePath);
     void markSessionDirty(); // Сигнал для ProjectController
     void nodeDataLoaded(const QUuid& nodeId);
     void nodeImported(const QUuid& nodeId);

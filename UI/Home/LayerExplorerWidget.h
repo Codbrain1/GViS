@@ -6,18 +6,21 @@
 #include "SelectExperimentDialog.h"
 #include "Structures/ObjectRegistryStructures.h"
 #include <QListWidget>
+#include <QLineEdit>
 #include <QObject>
 #include <QPersistentModelIndex>
 #include <QVariant>
 #include <QWidget>
 #include <functional>
 #include <memory>
+#include <qaction.h>
 #include <qabstractitemmodel.h>
 #include <qcontainerfwd.h>
 #include <qlist.h>
 #include <qobject.h>
 #include <qtmetamacros.h>
 #include <qtreewidget.h>
+#include <qtoolbutton.h>
 #include <quuid.h>
 #include <qwidget.h>
 
@@ -92,8 +95,6 @@ class LayerExplorerWidget : public QWidget {
     void handleHideUnselected(); // скрывает невыбранные слои
 
     // ------ управление фильтрами слоев ------
-    void handleShowLoadedLayers(const bool isChecked);        // только загруженные слои // TODO
-    void handleShowUnloadedLayers(const bool isChecked);      // только незагруженные слои // TODO
     void handleFilterEquationToggled(const bool isChecked);   // фильтр по выражению // TODO
     void handleFilterEquationLineChange(const QString& line); // изменить выражение фильтра // TODO
 
@@ -122,9 +123,14 @@ class LayerExplorerWidget : public QWidget {
     void handleShowCustomContextMenuForFile(const QPoint& pos);
 
   private:
+    void resizeEvent(QResizeEvent* event) override;
+    void showEvent(QShowEvent* event) override;
     void setupSlots();        // TODO
     void setupToolButtons();  // TODO
+    void updateToolbarOverflow();
     void setupFileExplorer(); // TODO
+    void handleShowLoadedLayers(const bool isChecked);   // только загруженные слои // TODO
+    void handleShowUnloadedLayers(const bool isChecked); // только незагруженные слои // TODO
     void sortTreeHierarchyInternal(QTreeView*                                                  tree,
                                    std::function<bool(const QModelIndex&, const QModelIndex&)> comparator,
                                    Qt::SortOrder order = Qt::AscendingOrder);
@@ -137,8 +143,12 @@ class LayerExplorerWidget : public QWidget {
 
     Ui::LayerExplorerWidget* ui;
     QListWidget*             m_searchPopup = nullptr; // отображает записи по поиску
+    QLineEdit*               m_filterExpressionEdit = nullptr;
     Core::AppCore*           m_app;
     Models::DataTreeModel*   m_treeModel = nullptr;
+    QList<QToolButton*>      m_toolbarButtons;
+    QList<QAction*>          m_overflowActions;
+    QToolButton*             m_overflowButton = nullptr;
 
     // по умолчанию равен корню диска
     QString                     m_root_path;

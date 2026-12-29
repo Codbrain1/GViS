@@ -2,12 +2,10 @@
 #include "Core/LogManager/LogManager.h"
 #include <QApplication> //заголовок включающий основной графический класс приложения
 #include <QApplication>
-#include <QFile>
 #include <QLocale> //заголовок включающий класс конвертации чисел и их строковых предсталений на различные языки
 #include <QMainWindow>
 #include <QPushButton>
 #include <QSurfaceFormat>
-#include <QTextStream>
 #include <QTranslator> //заголовок класса для перевода на различные языки
 #include <QVBoxLayout>
 #include <QtGlobal>
@@ -17,22 +15,17 @@
 #include "UI/Home/MainWindow.h"
 
 int main(int argc, char* argv[]) {
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    QCoreApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
+    QCoreApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
+#endif
+    QGuiApplication::setHighDpiScaleFactorRoundingPolicy(
+        Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
+
     QApplication::setAttribute(Qt::AA_ShareOpenGLContexts, true);
     QApplication app(argc, argv); // создание экземпляра приложения
-
-    // --- ИНИЦИАЛИЗАЦИЯ СТИЛЕЙ (QSS) ---
-    qCInfo(LogSystem) << "Loading Application Stylesheets...";
-    // Обращаемся по виртуальному пути внутри ресурсов Qt
-    QFile styleFile(":/styles/defaultStyle.qss");
-    if (styleFile.open(QFile::ReadOnly | QFile::Text)) {
-        QTextStream ts(&styleFile);
-        app.setStyleSheet(ts.readAll());
-        styleFile.close();
-        qCInfo(LogSystem) << "Stylesheets applied successfully.";
-    } else {
-        qCWarning(LogSystem) << "Failed to open defaultStyle.qss! Check resource paths.";
-    }
-    // --------------------------------------------
+    app.setOrganizationName(QStringLiteral("GViS"));
+    app.setApplicationName(QStringLiteral("GViS"));
 
     QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
 

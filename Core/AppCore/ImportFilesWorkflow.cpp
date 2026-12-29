@@ -3,10 +3,10 @@
 #include "Core/FileSchemeRegistry/FileSchemeRegistry.h"
 #include "Core/ObjectRegistry/ObjectRegistry.h"
 #include <QFileInfo>
+#include <QSet>
 #include "IO/ReaderFactory.h"
 
 namespace GViS::Core::Controllers {
-
 ImportFilesWorkflow::ImportFilesWorkflow(Core::DataManager*        dataManager,
                                          Core::ObjectRegistry*     objectRegistry,
                                          Core::FileSchemeRegistry* fileSchemeRegistry,
@@ -27,6 +27,10 @@ ImportFilesWorkflow::ImportFilesWorkflow(Core::DataManager*        dataManager,
             &Core::DataManager::ioFinished,
             this,
             [this](const QUuid& taskId, bool) {
+                const auto pendingPaths = m_pendingPathsByTask.take(taskId);
+                for (const auto& path : pendingPaths)
+                    m_pendingPaths.remove(path);
+
                 auto task = m_metadataTasks.find(taskId);
                 if (task == m_metadataTasks.end())
                     return;
@@ -47,7 +51,20 @@ void ImportFilesWorkflow::start(const QStringList&          paths,
 
     QList<IO::BatchTask> tasks;
     QMap<QString, QUuid> schemeIdsByPath;
+    QSet<QString>         pathsInRequest;
     for (const auto& path : paths) {
+        const QString normalizedPath = Core::ObjectRegistry::filePathKey(path);
+        if (normalizedPath.isEmpty())
+            continue;
+
+        const bool alreadyImported =
+            m_objectRegistry && m_objectRegistry->findNodeByFilePath(normalizedPath);
+        if (pathsInRequest.contains(normalizedPath) || m_pendingPaths.contains(normalizedPath) ||
+            alreadyImported) {
+            emit duplicateFileSkipped(path);
+            continue;
+        }
+
         const auto    fileInfo = QFileInfo(path);
         IO::PresetKey key;
         key.format          = IO::Utils::getFormat(fileInfo.fileName());
@@ -60,6 +77,7 @@ void ImportFilesWorkflow::start(const QStringList&          paths,
         if (scheme.has_value()) {
             tasks.append({path, *scheme});
             schemeIdsByPath.insert(path, *schemeId);
+            pathsInRequest.insert(normalizedPath);
         }
     }
 
@@ -73,8 +91,11 @@ void ImportFilesWorkflow::start(const QStringList&          paths,
                                    ? m_dataManager->importDataAsync(tasks.first().path,
                                                                     tasks.first().scheme)
                                    : m_dataManager->importBatchDataAsync(tasks));
-    if (!taskId.isNull())
+    if (!taskId.isNull()) {
+        m_pendingPathsByTask.insert(taskId, pathsInRequest);
+        m_pendingPaths.unite(pathsInRequest);
         emit taskStarted(taskId, targetExperimentId, tasks.size(), schemeIdsByPath);
+    }
     if (importMetadataOnly && !taskId.isNull()) {
         m_metadataTasks.insert(taskId, {targetExperimentId, schemeIdsByPath, {}});
     }

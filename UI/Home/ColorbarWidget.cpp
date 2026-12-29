@@ -2,6 +2,7 @@
 #include "Physics/DimensionConverter/PhysicalUnits.h"
 #include "Visualize/Layers/LayerSettings.h"
 #include <QVBoxLayout>
+#include <QEvent>
 #include <algorithm>
 #include <qcolor.h>
 #include <qcontainerfwd.h>
@@ -12,6 +13,20 @@ ColorBarWidget::ColorBarWidget(QWidget* parent) : QWidget(parent) {
 }
 
 ColorBarWidget::~ColorBarWidget() = default;
+
+void ColorBarWidget::changeEvent(QEvent* event) {
+    QWidget::changeEvent(event);
+
+    if (event->type() != QEvent::PaletteChange && event->type() != QEvent::ApplicationPaletteChange)
+        return;
+
+    if (!m_plot)
+        return;
+
+    m_plot->setBackground(palette().color(QPalette::Window));
+    styleActiveAxis();
+    m_plot->replot(QCustomPlot::rpQueuedReplot);
+}
 
 void ColorBarWidget::setupPlot() {
     QVBoxLayout* widgetLayout = new QVBoxLayout(this);

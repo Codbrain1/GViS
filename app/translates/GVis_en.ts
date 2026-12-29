@@ -494,6 +494,12 @@
         <translation>View - %1</translation>
     </message>
     <message>
+        <location filename="../../UI/Home/MainWindow.cpp" line="185"/>
+        <location filename="../../UI/Home/MainWindow.cpp" line="586"/>
+        <source>Масштаб интерфейса</source>
+        <translation>Interface scale</translation>
+    </message>
+    <message>
         <location filename="../../UI/Home/MainWindow.cpp" line="319"/>
         <source>New Project</source>
         <translation>New Project</translation>

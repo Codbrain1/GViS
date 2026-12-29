@@ -38,6 +38,7 @@ class ColorBarWidget : public QWidget {
     }
 
   private:
+    void changeEvent(QEvent* event) override;
     void setupPlot();
     void styleActiveAxis();
     void applyGradient(const GViS::Visualize::ColorMap& colorMap);

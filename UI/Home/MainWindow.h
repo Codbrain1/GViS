@@ -6,12 +6,14 @@
 #include "Visualize/Views/AbstractView.h"
 #include <QMainWindow>
 #include <QObject>
+#include <QPalette>
 #include <QProgressDialog>
 #include <memory>
 #include <qaction.h>
 #include <qdockwidget.h>
 #include <qmainwindow.h>
 #include <qobject.h>
+#include <qpalette.h>
 #include <qtmetamacros.h>
 #include <quuid.h>
 
@@ -30,6 +32,9 @@ class MainWindow : public QMainWindow {
     explicit MainWindow(Core::AppCore* app, QWidget* parent = nullptr);
     ~MainWindow();
 
+    static qreal interfaceScale();
+    static void  applyInterfaceScale(qreal scale);
+
   private slots:
     void handleRenderUpdate(); // запрос на обновление сцены
     void resetCamera();
@@ -40,6 +45,7 @@ class MainWindow : public QMainWindow {
     // void handleVideoExport();
     void handleProjectSave();
     void handleProjectOpen();
+    void handleInterfaceScaleAction(QAction* action);
     void handleSavePathSelection();
     void handleSessionStateChange(const GViS::Session::CurrentSession& session);
     // void handleExportFinished(bool success);
@@ -58,7 +64,36 @@ class MainWindow : public QMainWindow {
     std::unique_ptr<ToastNotification>   m_toastNotification;
     QComboBox*                           cameraComboBox;
 
+    // стили для интерфейса
+    QPalette m_systemPalette;
+    bool     m_systemThemeActive = false;
+    QString  m_defaultStyleSheet;
+    QString  m_gvisStyleSheet;
+    QString  m_defaultLightStyleSheet;
+    QString  m_defaultDarkStyleSheet;
+    QString  m_defaultSystemStyleSheet;
+    QString  m_gvisLightStyleSheet;
+    QString  m_gvisDarkStyleSheet;
+    QString  m_gvisSystemStyleSheet;
+
+    QActionGroup* m_scaleGroup        = nullptr;
+    QAction*      m_customScaleAction = nullptr;
+
     QMap<QUuid, QDockWidget*> m_viewDockWidgets; // для хранения соответствия между viewId и их доками
+    QUuid                     m_primaryViewId;
+    QWidget*                  m_primaryViewContainer = nullptr;
+    void                      loadStyles();
+    void                      setDefaultLightStyle();
+    void                      setDefaultDarkStyle();
+    void                      setDefaultSystemStyle();
+    void                      setGvisLightStyle();
+    void                      setGvisDarkStyle();
+    void                      setGvisSystemStyle();
+    void updateToolButtonIcons();
+    void updateMenuIcons();
     void                      setupSlots();
+
+  protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
 };
 } // namespace GViS::UI

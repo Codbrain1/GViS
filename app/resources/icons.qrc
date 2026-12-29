@@ -6,5 +6,7 @@
         <file>icons/orthographic_on.svg</file>
         <file>icons/viewport_orthographic_on.svg</file>
         <file>icons/logo.svg</file>
+        <file>icons/spinbox_up.svg</file>
+        <file>icons/spinbox_down.svg</file>
     </qresource>
 </RCC>

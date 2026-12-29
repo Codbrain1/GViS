@@ -1,0 +1,12 @@
+---
+Language: Cpp
+BasedOnStyle: Google
+
+# Google C++ Style Guide: https://google.github.io/styleguide/cppguide.html
+IndentWidth: 2
+TabWidth: 2
+UseTab: Never
+ColumnLimit: 80
+PointerAlignment: Left
+DerivePointerAlignment: false
+SortIncludes: true

@@ -18,18 +18,28 @@
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
 #include <QFileSystemModel>
+#include <QFontMetrics>
 #include <QFormLayout>
 #include <QHeaderView>
+#include <QHBoxLayout>
 #include <QMenu>
+#include <QResizeEvent>
+#include <QShowEvent>
+#include <QTimer>
 #include <QMessageBox>
+#include <QRegularExpression>
 #include <QSortFilterProxyModel>
+#include <QTabBar>
 #include <QTreeView>
+#include <QToolTip>
+#include <QWidgetAction>
 
 #include <limits>
 #include <memory>
 #include <qabstractitemmodel.h>
 #include <qabstractspinbox.h>
 #include <qaction.h>
+#include <qactiongroup.h>
 #include <qcombobox.h>
 #include <qcontainerfwd.h>
 #include <qfiledialog.h>
@@ -51,7 +61,39 @@
 namespace GViS::UI {
 class CustomSortProxyModel : public QSortFilterProxyModel {
     Q_OBJECT
+  public:
+    enum class DataLoadFilter { All, Loaded, Unloaded };
+
+    void setDataLoadFilter(DataLoadFilter filter) {
+        if (m_dataLoadFilter == filter)
+            return;
+
+        m_dataLoadFilter = filter;
+        invalidateFilter();
+    }
+
+    void setRegularExpressionFilterEnabled(bool enabled) {
+        if (m_regularExpressionFilterEnabled == enabled)
+            return;
+
+        m_regularExpressionFilterEnabled = enabled;
+        invalidateFilter();
+    }
+
+    void setRegularExpressionFilter(const QRegularExpression& expression) {
+        if (m_regularExpressionFilter == expression)
+            return;
+
+        m_regularExpressionFilter = expression;
+        invalidateFilter();
+    }
+
+  private:
     std::function<bool(const QModelIndex&, const QModelIndex&)> m_comparator;
+
+    DataLoadFilter     m_dataLoadFilter = DataLoadFilter::All;
+    QRegularExpression m_regularExpressionFilter;
+    bool               m_regularExpressionFilterEnabled = false;
 
   public:
     CustomSortProxyModel(QObject* parent = nullptr) : QSortFilterProxyModel(parent) {
@@ -69,11 +111,79 @@ class CustomSortProxyModel : public QSortFilterProxyModel {
         }
         return QSortFilterProxyModel::lessThan(source_left, source_right);
     }
+
+    bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override {
+        if (m_dataLoadFilter == DataLoadFilter::All && !m_regularExpressionFilterEnabled)
+            return QSortFilterProxyModel::filterAcceptsRow(sourceRow, sourceParent);
+
+        const QModelIndex index = sourceModel()->index(sourceRow, 0, sourceParent);
+        return acceptsIndexOrDescendant(index) || hasMatchingAncestor(index);
+    }
+
+  private:
+    bool acceptsIndexOrDescendant(const QModelIndex& index) const {
+        if (matchesActiveFilters(index))
+            return true;
+
+        for (int row = 0; row < sourceModel()->rowCount(index); ++row) {
+            if (acceptsIndexOrDescendant(sourceModel()->index(row, 0, index)))
+                return true;
+        }
+
+        return false;
+    }
+
+    bool hasMatchingAncestor(QModelIndex index) const {
+        for (QModelIndex parent = index.parent(); parent.isValid(); parent = parent.parent()) {
+            if (matchesActiveFilters(parent))
+                return true;
+        }
+
+        return false;
+    }
+
+    bool hasMatchingDataNodeAncestor(QModelIndex index) const {
+        for (QModelIndex parent = index.parent(); parent.isValid(); parent = parent.parent()) {
+            if (matchesDataNodeLoadFilter(parent))
+                return true;
+        }
+
+        return false;
+    }
+
+    bool matchesDataNodeLoadFilter(const QModelIndex& index) const {
+        if (index.data(Models::DataTreeModel::TypeRole).toInt() != Models::DataTreeItem::DataNode)
+            return false;
+
+        const bool isLoaded = sourceModel()
+                                  ->index(index.row(), Models::DataTreeModel::MemoryColumn, index.parent())
+                                  .data(Qt::DisplayRole)
+                                  .toString() == "In RAM";
+        return m_dataLoadFilter == DataLoadFilter::Loaded ? isLoaded : !isLoaded;
+    }
+
+    bool matchesActiveFilters(const QModelIndex& index) const {
+        if (m_dataLoadFilter != DataLoadFilter::All && !matchesDataLoadFilter(index))
+            return false;
+
+        return !m_regularExpressionFilterEnabled || m_regularExpressionFilter.match(index.data(Qt::DisplayRole).toString()).hasMatch();
+    }
+
+    bool matchesDataLoadFilter(const QModelIndex& index) const {
+        if (matchesDataNodeLoadFilter(index))
+            return true;
+
+        return hasMatchingDataNodeAncestor(index);
+    }
 };
 
 LayerExplorerWidget::LayerExplorerWidget(Core::AppCore* app, QWidget* parent)
     : QWidget(parent), ui(new Ui::LayerExplorerWidget), m_app(app) {
     ui->setupUi(this);
+
+    const int panelMinimumWidth = 160;
+    setMinimumWidth(panelMinimumWidth);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 
     // 1. Подключаем готовую модель из AppCore к нашему QTreeView (ui->treeView_Layers)
     if (m_app && m_app->dataTreeModel()) {
@@ -101,7 +211,10 @@ LayerExplorerWidget::LayerExplorerWidget(Core::AppCore* app, QWidget* parent)
     ui->treeView_Layers->setAnimated(true);
 
     QHeaderView* header = ui->treeView_Layers->header();
-    header->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    // Long layer names must not enlarge the whole dock automatically.
+    header->setSectionResizeMode(0, QHeaderView::Interactive);
+    header->setMinimumSectionSize(160);
+    header->resizeSection(0, 200);
     // выбор версии программы моделирвоания для загрузки файлов
     ui->comboBox_fileStructure->setItemData(0, static_cast<int>(IO::ModelingProgrammVersion::V2));
     // ui->comboBox_fileStructure->setItemData(1, static_cast<int>(IO::ModelingProgrammVersion::V2_2));
@@ -116,9 +229,16 @@ LayerExplorerWidget::LayerExplorerWidget(Core::AppCore* app, QWidget* parent)
     m_searchPopup->setFocusPolicy(Qt::NoFocus);
     m_searchPopup->hide();
 
+    ui->lineEdit_findLayer->setPlaceholderText("Search...");
     setupToolButtons();
     setupSlots();
     setupFileExplorer();
+
+    // The tab bar must keep its labels usable when the dock becomes narrow.
+    auto* tabBar = ui->tabWidget->tabBar();
+    tabBar->setExpanding(false);
+    tabBar->setUsesScrollButtons(true);
+    tabBar->setElideMode(Qt::ElideRight);
 }
 
 LayerExplorerWidget::~LayerExplorerWidget() {
@@ -182,12 +302,21 @@ void LayerExplorerWidget::setupSlots() {
             &QTreeView::customContextMenuRequested,
             this,
             &LayerExplorerWidget::handleShowCustomContexMenuForTreeViewElement);
-    connect(ui->treeView_Layers, &QTreeView::expanded, this, [this](const QModelIndex& index) {
-        ui->treeView_Layers->header()->resizeSection(0, ui->treeView_Layers->sizeHintForRow(0));
-    });
-    connect(ui->treeView_Layers, &QTreeView::collapsed, this, [this](const QModelIndex& index) {
-        ui->treeView_Layers->header()->resizeSection(0, ui->treeView_Layers->sizeHintForRow(0));
-    });
+    connect(ui->treeView_Layers,
+            &QTreeView::doubleClicked,
+            this,
+            [this](const QModelIndex& index) {
+                if (!index.isValid())
+                    return;
+
+                const auto type = static_cast<Models::DataTreeItem::Type>(
+                    index.data(Models::DataTreeModel::CustomRoles::TypeRole).toInt());
+                if (type == Models::DataTreeItem::Type::DataNode) {
+                    const QUuid nodeId = index.data(Models::DataTreeModel::CustomRoles::IdRole).toUuid();
+                    if (!nodeId.isNull())
+                        emit nodeSelectionActivated(nodeId);
+                }
+            });
     // отправляет сигнал в MainWindow о том какая сейчас выбрана запись, что позволяет на лету менять вид
     // для меню настроек
     connect(ui->treeView_Layers->selectionModel(),
@@ -227,12 +356,56 @@ void LayerExplorerWidget::setupSlots() {
 }
 
 void LayerExplorerWidget::setupToolButtons() {
+    const int textHeight = QFontMetrics(font()).height();
+    const int buttonSize = qBound(24, textHeight + 6, 32);
+    const int iconSize = qBound(16, textHeight, 20);
+
+    for (auto* toolbutton : findChildren<QToolButton*>()) {
+        toolbutton->setFixedSize(buttonSize, buttonSize);
+        toolbutton->setIconSize(QSize(iconSize, iconSize));
+    }
+
+    for (auto* button : findChildren<QPushButton*>()) {
+        button->setMinimumHeight(32);
+    }
+
+    for (auto* comboBox : findChildren<QComboBox*>()) {
+        comboBox->setMinimumHeight(30);
+    }
+
+    for (auto* lineEdit : findChildren<QLineEdit*>()) {
+        lineEdit->setMinimumHeight(30);
+    }
+
     auto* layout = ui->horizontalLayout_3;
+    layout->setContentsMargins(2, 2, 2, 2);
+    layout->setSpacing(2);
+    ui->horizontalSpacer->changeSize(0, 0, QSizePolicy::Ignored, QSizePolicy::Ignored);
     for (int i = 0; i < layout->count(); ++i) {
         auto* toolbutton = qobject_cast<QToolButton*>(layout->itemAt(i)->widget());
         if (toolbutton) {
-            toolbutton->setFixedSize(30, 30);
+            m_toolbarButtons.append(toolbutton);
+            toolbutton->setFixedSize(buttonSize, buttonSize);
+            toolbutton->setIconSize(QSize(iconSize, iconSize));
         }
+    }
+
+    m_overflowButton = new QToolButton(this);
+    m_overflowButton->setText(QStringLiteral("..."));
+    m_overflowButton->setToolTip(tr("Дополнительные действия"));
+    m_overflowButton->setAutoRaise(true);
+    m_overflowButton->setFixedSize(buttonSize, buttonSize);
+    m_overflowButton->setVisible(false);
+    auto* overflowMenu = new QMenu(this);
+    m_overflowButton->setMenu(overflowMenu);
+    m_overflowButton->setPopupMode(QToolButton::InstantPopup);
+    layout->insertWidget(layout->count() - 1, m_overflowButton);
+
+    for (QToolButton* button : m_toolbarButtons) {
+        auto* action = overflowMenu->addAction(button->icon(), button->toolTip());
+        action->setVisible(false);
+        connect(action, &QAction::triggered, button, [button]() { button->click(); });
+        m_overflowActions.append(action);
     }
 
     // ---------------------------------------------------------
@@ -291,6 +464,7 @@ void LayerExplorerWidget::setupToolButtons() {
             } else {
                 handleSortByTimestemp(!sortOrderInverted->isChecked());
             }
+
         });
     }
     // ---------------------------------------------------------
@@ -341,6 +515,152 @@ void LayerExplorerWidget::setupToolButtons() {
         connect(showSelectedAction, &QAction::triggered, this, &LayerExplorerWidget::handleShowSelected);
         connect(hideUnselectedAction, &QAction::triggered, this, &LayerExplorerWidget::handleHideUnselected);
     }
+    // ---------------------------------------------------------
+    // @SECTION: Управление фильтрацией слоев
+    // ---------------------------------------------------------
+    {
+        QMenu* filterMenu = new QMenu(this);
+
+        QActionGroup* showGroup = new QActionGroup(filterMenu);
+        showGroup->setExclusive(true);
+
+        QAction* showLoadedAction   = new QAction("Показывать только загруженные данные");
+        QAction* showUnLoadedAction = new QAction("Показывать только незагруженные данные");
+        QAction* showAll            = new QAction("Все");
+
+        showLoadedAction->setCheckable(true);
+        showUnLoadedAction->setCheckable(true);
+        showAll->setCheckable(true);
+
+        showGroup->addAction(showAll);
+        showGroup->addAction(showLoadedAction);
+        showGroup->addAction(showUnLoadedAction);
+
+        filterMenu->addActions(showGroup->actions());
+
+        showAll->setChecked(true);
+
+        connect(showGroup,
+                &QActionGroup::triggered,
+                this,
+                [this, showAll, showLoadedAction, showUnLoadedAction](QAction* action) {
+                    if (action == showLoadedAction) {
+                        handleShowLoadedLayers(action->isChecked());
+                    } else if (action == showUnLoadedAction) {
+                        handleShowUnloadedLayers(action->isChecked());
+                    } else if (action == showAll) {
+                        if (auto* proxy = qobject_cast<CustomSortProxyModel*>(ui->treeView_Layers->model()))
+                            proxy->setDataLoadFilter(CustomSortProxyModel::DataLoadFilter::All);
+                    }
+                });
+        ui->toolButton_Filter->setMenu(filterMenu);
+    }
+    {
+        QMenu* regexFilterMenu = new QMenu(this);
+
+        auto* expressionAction = new QWidgetAction(regexFilterMenu);
+        auto* expressionWidget = new QWidget(regexFilterMenu);
+        auto* expressionLayout = new QHBoxLayout(expressionWidget);
+        expressionLayout->setContentsMargins(4, 2, 4, 2);
+
+        m_filterExpressionEdit = new QLineEdit(expressionWidget);
+        m_filterExpressionEdit->setPlaceholderText(tr("Регулярное выражение"));
+        m_filterExpressionEdit->setMinimumWidth(210);
+        m_filterExpressionEdit->setEnabled(false);
+
+        auto* helpButton = new QToolButton(expressionWidget);
+        helpButton->setText("?");
+        helpButton->setToolTip(tr("Справка по регулярным выражениям"));
+
+        expressionLayout->addWidget(m_filterExpressionEdit);
+        expressionLayout->addWidget(helpButton);
+        expressionAction->setDefaultWidget(expressionWidget);
+        regexFilterMenu->addAction(expressionAction);
+
+        ui->toolButton_FilterByEquation->setMenu(regexFilterMenu);
+        connect(ui->toolButton_FilterByEquation,
+                &QToolButton::toggled,
+                this,
+                &LayerExplorerWidget::handleFilterEquationToggled);
+        connect(m_filterExpressionEdit,
+                &QLineEdit::textChanged,
+                this,
+                &LayerExplorerWidget::handleFilterEquationLineChange);
+        connect(helpButton, &QToolButton::clicked, this, [this, helpButton]() {
+            QToolTip::showText(helpButton->mapToGlobal(QPoint(0, helpButton->height())),
+                               tr("Регулярное выражение ищет совпадения в названиях элементов.\n"
+                                  "Примеры:\n"
+                                  "• gas — содержит «gas»\n"
+                                  "• ^Layer: — начинается с «Layer:»\n"
+                                  "• (gas|star) — gas или star\n"
+                                  "• snap\\d+ — snap и одна или несколько цифр\n\n"
+                                  "Шаблоны символов:\n"
+                                  "• . — ровно один любой символ\n"
+                                  "• G...14 — G, три любых символа, затем 14\n"
+                                  "• .* — ноль или больше любых символов\n"
+                                  "• G.*14 — G, любое число символов, затем 14\n"
+                                  "• \\d — цифра; \\w — буква, цифра или _\n"
+                                  "• [abc] — один символ: a, b или c\n"
+                                  "• [^abc] — любой символ, кроме a, b и c\n\n"
+                                  "Чтобы совпало всё название, используйте ^ в начале и $ в конце:\n"
+                                  "^G...14$"),
+                               helpButton);
+        });
+    }
+
+    updateToolbarOverflow();
+}
+
+void LayerExplorerWidget::resizeEvent(QResizeEvent* event) {
+    QWidget::resizeEvent(event);
+    updateToolbarOverflow();
+}
+
+void LayerExplorerWidget::showEvent(QShowEvent* event) {
+    QWidget::showEvent(event);
+
+    // The constructor runs before the dock/layout has its final geometry.
+    // Recalculate once after the first layout pass so the initial state uses
+    // the actual width of the panel.
+    QTimer::singleShot(0, this, [this]() { updateToolbarOverflow(); });
+}
+
+void LayerExplorerWidget::updateToolbarOverflow() {
+    if (!m_overflowButton || m_toolbarButtons.isEmpty())
+        return;
+
+    auto* layout = ui->horizontalLayout_3;
+    layout->activate();
+    const int availableWidth = layout->geometry().width() - layout->contentsMargins().left() -
+                               layout->contentsMargins().right();
+    const int spacing = layout->spacing();
+    const int buttonWidth = m_toolbarButtons.first()->minimumWidth();
+    const int overflowWidth = m_overflowButton->minimumWidth();
+    // Keep a relative reserve so the last visible button is never squeezed.
+    // Both values follow the current DPI-scaled widget geometry.
+    const int overflowSafetyMargin =
+        qMax(buttonWidth / 2, qRound(static_cast<double>(availableWidth) * 0.15));
+
+    int visibleCount = m_toolbarButtons.size();
+    while (visibleCount > 0) {
+        const bool needsOverflow = visibleCount < m_toolbarButtons.size();
+        const int requiredWidth = visibleCount * buttonWidth +
+                                  qMax(0, visibleCount - 1 + (needsOverflow ? 1 : 0)) * spacing +
+                                  (needsOverflow ? overflowWidth : 0);
+        if (requiredWidth + overflowSafetyMargin <= availableWidth)
+            break;
+        --visibleCount;
+    }
+
+    const bool hasOverflow = visibleCount < m_toolbarButtons.size();
+    for (int i = 0; i < m_toolbarButtons.size(); ++i) {
+        const bool visible = i < visibleCount;
+        m_toolbarButtons.at(i)->setVisible(visible);
+        m_overflowActions.at(i)->setVisible(!visible);
+    }
+    m_overflowButton->setVisible(hasOverflow);
+    layout->invalidate();
+    layout->activate();
 }
 
 void LayerExplorerWidget::setupFileExplorer() {
@@ -439,8 +759,6 @@ void LayerExplorerWidget::handleStructureViewChange(int index) {
             // Ноды (файлы данных) и Слои внутри них остаются свернутыми!
         }
     }
-    ui->treeView_Layers->header()->resizeSection(0, ui->treeView_Layers->sizeHintForRow(0));
-
     ui->treeView_Layers->setUpdatesEnabled(true);
 }
 
@@ -981,7 +1299,7 @@ void LayerExplorerWidget::handleHideSelected() {
     auto* viewModel = ui->treeView_Layers->model();
     if (!viewModel || !ui->treeView_Layers->selectionModel())
         return;
-    auto* proxyModel = qobject_cast<QSortFilterProxyModel*>(viewModel);
+    auto*                 proxyModel      = qobject_cast<QSortFilterProxyModel*>(viewModel);
     const QModelIndexList selectedIndexes = ui->treeView_Layers->selectionModel()->selectedRows(0);
     for (const QModelIndex& selectedIndex : selectedIndexes) {
         const QModelIndex sourceIndex = proxyModel ? proxyModel->mapToSource(selectedIndex) : selectedIndex;
@@ -997,7 +1315,7 @@ void LayerExplorerWidget::handleShowSelected() {
     auto* viewModel = ui->treeView_Layers->model();
     if (!viewModel || !ui->treeView_Layers->selectionModel())
         return;
-    auto* proxyModel = qobject_cast<QSortFilterProxyModel*>(viewModel);
+    auto*                 proxyModel      = qobject_cast<QSortFilterProxyModel*>(viewModel);
     const QModelIndexList selectedIndexes = ui->treeView_Layers->selectionModel()->selectedRows(0);
     for (const QModelIndex& selectedIndex : selectedIndexes) {
         const QModelIndex sourceIndex = proxyModel ? proxyModel->mapToSource(selectedIndex) : selectedIndex;
@@ -1029,23 +1347,47 @@ void LayerExplorerWidget::handleHideUnselected() {
 // @SECTION: Редактор слоев - Фильтры слоев
 // ---------------------------------------------------------
 void LayerExplorerWidget::handleShowLoadedLayers(const bool isChecked) {
-    Q_UNUSED(this);
-    // Заглушка: Здесь можно реализовать проверку статуса ноды (загружена ли она в LRU кэш)
-    // и скрывать/отображать соответствующие элементы QtreeView_Layers.
+    auto* proxy = qobject_cast<CustomSortProxyModel*>(ui->treeView_Layers->model());
+    if (!proxy)
+        return;
+
+    proxy->setDataLoadFilter(isChecked ? CustomSortProxyModel::DataLoadFilter::Loaded
+                                       : CustomSortProxyModel::DataLoadFilter::All);
 }
 void LayerExplorerWidget::handleShowUnloadedLayers(const bool isChecked) {
-    Q_UNUSED(this);
+    auto* proxy = qobject_cast<CustomSortProxyModel*>(ui->treeView_Layers->model());
+    if (!proxy)
+        return;
 
-    // Заглушка: Аналогично для выгруженных слоев
+    proxy->setDataLoadFilter(isChecked ? CustomSortProxyModel::DataLoadFilter::Unloaded
+                                       : CustomSortProxyModel::DataLoadFilter::All);
 }
 void LayerExplorerWidget::handleFilterEquationToggled(const bool isChecked) {
-    Q_UNUSED(this);
+    auto* proxy = qobject_cast<CustomSortProxyModel*>(ui->treeView_Layers->model());
+    if (!proxy)
+        return;
 
-    // Активация фильтрации слоев на основе пользовательского уравнения/выражения
+    m_filterExpressionEdit->setEnabled(isChecked);
+    const QRegularExpression expression(m_filterExpressionEdit->text(), QRegularExpression::CaseInsensitiveOption);
+    proxy->setRegularExpressionFilterEnabled(isChecked && !m_filterExpressionEdit->text().isEmpty() && expression.isValid());
 }
 void LayerExplorerWidget::handleFilterEquationLineChange(const QString& line) {
-    Q_UNUSED(this);
-    // Обработка изменения выражения для фильтрации
+    const QRegularExpression expression(line, QRegularExpression::CaseInsensitiveOption);
+    if (!expression.isValid()) {
+        m_filterExpressionEdit->setStyleSheet("QLineEdit { border: 1px solid red; }");
+        m_filterExpressionEdit->setToolTip(expression.errorString());
+        return;
+    }
+
+    m_filterExpressionEdit->setStyleSheet({});
+    m_filterExpressionEdit->setToolTip({});
+
+    auto* proxy = qobject_cast<CustomSortProxyModel*>(ui->treeView_Layers->model());
+    if (!proxy)
+        return;
+
+    proxy->setRegularExpressionFilter(expression);
+    proxy->setRegularExpressionFilterEnabled(ui->toolButton_FilterByEquation->isChecked() && !line.isEmpty());
 }
 // ---------------------------------------------------------
 // @SECTION: Управление структурой

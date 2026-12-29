@@ -1,5 +1,12 @@
 <RCC>
     <qresource prefix="/styles">
-        <file>styles/defaultStyle.qss</file>
+        <file alias="defaultStyle.qss">styles/defaultStyle.qss</file>
+        <file alias="gvisStyle.qss">styles/gvisStyle.qss</file>
+        <file alias="defaultLight.qss">styles/defaultLight.qss</file>
+        <file alias="defaultDark.qss">styles/defaultDark.qss</file>
+        <file alias="defaultSystem.qss">styles/defaultSystem.qss</file>
+        <file alias="gvisLight.qss">styles/gvisLight.qss</file>
+        <file alias="gvisDark.qss">styles/gvisDark.qss</file>
+        <file alias="gvisSystem.qss">styles/gvisSystem.qss</file>
     </qresource>
 </RCC>
