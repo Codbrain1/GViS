@@ -30,6 +30,7 @@ class PropertyInspector : public QWidget {
     explicit PropertyInspector(GViS::Core::AppCore* app, QWidget* parent = nullptr);
     ~PropertyInspector();
     void setCurrentElement(const QUuid& id, Models::DataTreeItem::Type type);
+    ColorMapComboBox* createPaletteToolBarControl(QWidget* parent);
   private slots:
     // Слот для комбобокса палитр
     void handlePaletteChange(int index);
@@ -47,7 +48,14 @@ class PropertyInspector : public QWidget {
     QUuid                  m_currentElementId;
     GViS::Core::AppCore*   m_app;
     SettingsEditorWidget*  m_dynamicEditor = nullptr;
+    ColorMapComboBox*      m_toolBarColorMap = nullptr;
+    bool                   m_toolBarHasLayer = false;
+    QUuid                  m_toolBarSelectedPaletteId;
     void                   setupUiLogic();  // Начальное заполнение комбобоксов
     void                   updateWidgets(); // Синхронизация UI с данными ноды
+    void                   populatePaletteCombo(ColorMapComboBox* combo);
+    void                   handlePaletteChange(ColorMapComboBox* combo, int index);
+    void                   handleCreateCustomPalete(ColorMapComboBox* combo);
+    void                   handleEditPalete(ColorMapComboBox* combo);
 };
 } // namespace GViS::UI

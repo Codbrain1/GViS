@@ -28,6 +28,7 @@
 #include <QImage>
 #include <QInputDialog>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMainWindow>
 #include <QMessageBox>
 #include <QPixmap>
@@ -310,6 +311,13 @@ MainWindow::MainWindow(Core::AppCore* app, QWidget* parent)
                             QVariant::fromValue(CameraViewType::Iso));
     ui->mainToolBar->insertWidget(ui->action_bg_settings, cameraComboBox);
 
+    auto* paletteCombo = m_propertyInspector->createPaletteToolBarControl(this);
+    paletteCombo->setToolTip(tr("Color Palettes"));
+    paletteCombo->setMinimumWidth(150);
+    paletteCombo->setEditable(true);
+    paletteCombo->lineEdit()->setReadOnly(true);
+    ui->mainToolBar->insertWidget(ui->action_bg_settings, paletteCombo);
+
     // 4. Добавляем небольшой визуальный отступ (чтобы не слипалось с соседней
     // кнопкой)
     ui->mainToolBar->insertSeparator(ui->action_bg_settings);
@@ -573,6 +581,9 @@ void MainWindow::setupSlots() {
           });
   connect(ui->dock_properties, &QDockWidget::visibilityChanged, this,
           [this](const bool isVisible) {
+            if (m_mainWindowVisibilityChanging ||
+                (!isVisible && !this->isVisible()) || isMinimized())
+              return;
             m_layerExplorerWidget->setPropertyInspectorVisible(isVisible);
           });
   connect(
@@ -917,6 +928,19 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
   }
   return QMainWindow::eventFilter(watched, event);
 }
+
+bool MainWindow::event(QEvent* event) {
+  const QEvent::Type type = event->type();
+  if (type == QEvent::Hide || type == QEvent::Show) {
+    m_mainWindowVisibilityChanging = true;
+    const bool handled = QMainWindow::event(event);
+    if (type == QEvent::Show) m_mainWindowVisibilityChanging = false;
+    return handled;
+  }
+
+  return QMainWindow::event(event);
+}
+
 void MainWindow::axesVisibleToggled(bool visible) {
   m_app->viewController()->setAxesVisibleInAllViews(visible);
 }

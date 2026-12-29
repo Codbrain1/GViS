@@ -2,7 +2,11 @@
 #include <QAbstractItemView>
 #include <QComboBox>
 #include <QFrame>
+#include <QLineEdit>
 #include <QMouseEvent>
+#include <QPainter>
+#include <QStylePainter>
+#include <QTimer>
 #include <qabstractitemmodel.h>
 #include <qboxlayout.h>
 #include <qcombobox.h>
@@ -17,6 +21,63 @@ ColorMapComboBox::ColorMapComboBox(QWidget* parent) : QComboBox(parent) {
     this->view()->setAutoScroll(false); // отключаем автоскролл, чтобы кнопка не уезжала при открытии меню
     this->view()->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     this->view()->viewport()->installEventFilter(this);
+}
+void ColorMapComboBox::setShowCurrentPaletteInHeader(bool show) {
+    m_showCurrentPaletteInHeader = show;
+    if (show && isEditable()) {
+        setEditable(false);
+    } else if (!show && !isEditable()) {
+        setEditable(true);
+        lineEdit()->setReadOnly(true);
+        lineEdit()->installEventFilter(this);
+    }
+    if (!show && !m_headerText.isEmpty())
+        setEditText(m_headerText);
+    updateHeaderLineEditGeometry();
+    update();
+}
+void ColorMapComboBox::setHeaderText(const QString& text) {
+    m_headerText = text;
+    if (!m_showCurrentPaletteInHeader) {
+        setEditText(m_headerText);
+        updateHeaderLineEditGeometry();
+    }
+}
+void ColorMapComboBox::updateHeaderLineEditGeometry() {
+    if (!lineEdit()) return;
+
+    QStyleOptionComboBox option;
+    initStyleOption(&option);
+    if (m_showCurrentPaletteInHeader) {
+        const QRect editRect = style()->subControlRect(
+            QStyle::CC_ComboBox, &option, QStyle::SC_ComboBoxEditField, this);
+        lineEdit()->setGeometry(editRect);
+        lineEdit()->setTextMargins(iconSize().width() + 4, 0, 0, 0);
+        return;
+    }
+
+    const QRect arrowRect = style()->subControlRect(
+        QStyle::CC_ComboBox, &option, QStyle::SC_ComboBoxArrow, this);
+    const int right = arrowRect.isValid() ? arrowRect.left() : width();
+    lineEdit()->setGeometry(2, 2, qMax(0, right - 4), qMax(0, height() - 4));
+    lineEdit()->setTextMargins(0, 0, 0, 0);
+}
+void ColorMapComboBox::paintEvent(QPaintEvent* event) {
+    if (m_showCurrentPaletteInHeader) {
+        QComboBox::paintEvent(event);
+        return;
+    }
+
+    Q_UNUSED(event);
+    QStyleOptionComboBox option;
+    initStyleOption(&option);
+    option.currentIcon = QIcon();
+    option.iconSize = QSize(0, 0);
+
+    QStylePainter painter(this);
+    painter.drawComplexControl(QStyle::CC_ComboBox, option);
+    if (!isEditable())
+        painter.drawControl(QStyle::CE_ComboBoxLabel, option);
 }
 void ColorMapComboBox::showPopup() {
     QComboBox::showPopup();
@@ -60,6 +121,11 @@ void ColorMapComboBox::showPopup() {
     }
 }
 bool ColorMapComboBox::eventFilter(QObject* obj, QEvent* event) {
+    if (obj == static_cast<QObject*>(lineEdit()) &&
+        event->type() == QEvent::MouseButtonPress) {
+        showPopup();
+        return true;
+    }
     if (obj == this->view()->viewport()) {
         if (event->type() == QEvent::MouseButtonRelease) {
             auto        mouseEvent = static_cast<QMouseEvent*>(event);
@@ -68,6 +134,16 @@ bool ColorMapComboBox::eventFilter(QObject* obj, QEvent* event) {
                 // Клик по элементу списка, обрабатываем как обычно
                 this->setCurrentIndex(index.row());
                 emit activated(index.row());
+                if (!m_showCurrentPaletteInHeader) {
+                    QTimer::singleShot(0, this, [this]() {
+                        if (!m_showCurrentPaletteInHeader && !m_headerText.isEmpty())
+                            setEditText(m_headerText);
+                        updateHeaderLineEditGeometry();
+                        showPopup();
+                    });
+                } else {
+                    hidePopup();
+                }
                 return true;
             }
         }

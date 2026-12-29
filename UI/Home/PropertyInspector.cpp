@@ -71,15 +71,15 @@ void PropertyInspector::setupUiLogic() {
     connect(ui->combo_colormap,
             QOverload<int>::of(&QComboBox::currentIndexChanged),
             this,
-            &PropertyInspector::handlePaletteChange);
+            [this](int index) { handlePaletteChange(index); });
     connect(ui->combo_colormap,
             &ColorMapComboBox::newButtonClicked,
             this,
-            &PropertyInspector::handleCreateCustomPalete);
+            [this]() { handleCreateCustomPalete(); });
     connect(ui->combo_colormap,
             &ColorMapComboBox::editButtonClicked,
             this,
-            &PropertyInspector::handleEditPalete);
+            [this]() { handleEditPalete(); });
 
     connect(ui->combo_current_column,
             QOverload<int>::of(&QComboBox::currentIndexChanged),
@@ -94,6 +94,57 @@ void PropertyInspector::setupUiLogic() {
     });
 }
 
+void PropertyInspector::populatePaletteCombo(ColorMapComboBox* combo) {
+    if (!combo) return;
+
+    const QUuid currentId = combo->currentData().toUuid();
+    QSignalBlocker blocker(combo);
+    combo->clear();
+    combo->setIconSize(QSize(50, 18));
+
+    auto& manager = Visualize::ColorMapManager::instance();
+    for (const auto& colorMap : manager.getAllMaps()) {
+        combo->addItem(manager.createColorMapIcon(colorMap), colorMap.name,
+                       colorMap.id);
+    }
+
+    const int currentIndex = combo->findData(currentId);
+    if (currentIndex >= 0) combo->setCurrentIndex(currentIndex);
+}
+
+ColorMapComboBox* PropertyInspector::createPaletteToolBarControl(QWidget* parent) {
+    m_toolBarColorMap = new ColorMapComboBox(parent);
+    populatePaletteCombo(m_toolBarColorMap);
+    m_toolBarColorMap->setEditable(true);
+    m_toolBarColorMap->lineEdit()->setReadOnly(true);
+    m_toolBarColorMap->lineEdit()->installEventFilter(m_toolBarColorMap);
+    m_toolBarColorMap->setProperty("keepPopupOpenOnSelection", true);
+    m_toolBarColorMap->setShowCurrentPaletteInHeader(false);
+    m_toolBarColorMap->setCurrentIndex(-1);
+    m_toolBarColorMap->setHeaderText(tr("Color Palettes"));
+
+    connect(m_toolBarColorMap,
+            QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            [this](int index) {
+                if (index >= 0)
+                    m_toolBarSelectedPaletteId = m_toolBarColorMap->itemData(index).toUuid();
+                handlePaletteChange(m_toolBarColorMap, index);
+                if (!m_toolBarHasLayer) {
+                    QSignalBlocker blocker(m_toolBarColorMap);
+                    m_toolBarColorMap->setProperty("keepPopupOpenOnSelection", true);
+                    m_toolBarColorMap->setShowCurrentPaletteInHeader(false);
+                    m_toolBarColorMap->setHeaderText(tr("Color Palettes"));
+                }
+            });
+    connect(m_toolBarColorMap, &ColorMapComboBox::newButtonClicked, this,
+            [this]() { handleCreateCustomPalete(m_toolBarColorMap); });
+    connect(m_toolBarColorMap, &ColorMapComboBox::editButtonClicked, this,
+            [this]() { handleEditPalete(m_toolBarColorMap); });
+
+    updateWidgets();
+    return m_toolBarColorMap;
+}
+
 void PropertyInspector::handleColorMapAdded(const Visualize::ColorMap& map) {
     auto& manager = Visualize::ColorMapManager::instance();
     QIcon icon    = manager.createColorMapIcon(map);
@@ -104,6 +155,20 @@ void PropertyInspector::handleColorMapAdded(const Visualize::ColorMap& map) {
     QSignalBlocker blocker(ui->combo_colormap);
     // Выбираем свежедобавленную палитру
     ui->combo_colormap->setCurrentIndex(ui->combo_colormap->count() - 1);
+    if (m_toolBarColorMap) {
+        populatePaletteCombo(m_toolBarColorMap);
+        const auto layer = m_app->layerController()->getLayerById(m_currentElementId);
+        QSignalBlocker toolbarBlocker(m_toolBarColorMap);
+        if (layer) {
+            m_toolBarColorMap->setProperty("keepPopupOpenOnSelection", false);
+            m_toolBarColorMap->setCurrentIndex(m_toolBarColorMap->findData(map.id));
+            m_toolBarColorMap->setShowCurrentPaletteInHeader(true);
+        } else {
+            m_toolBarColorMap->setProperty("keepPopupOpenOnSelection", true);
+            m_toolBarColorMap->setHeaderText(tr("Color Palettes"));
+            m_toolBarColorMap->setShowCurrentPaletteInHeader(false);
+        }
+    }
     auto layer = m_app->layerController()->getLayerById(m_currentElementId);
     if (!layer)
         return;
@@ -116,7 +181,6 @@ void PropertyInspector::handleCreateCustomPalete() {
     if (m_currentNodeId.isNull())
         return;
 
-    // 1. Берем текущую палитру как базовую (чтобы было что редактировать)
     auto layer      = m_app->layerController()->getLayerById(m_currentElementId);
     auto paleteId   = layer->getSettings()->colorMapId();
     auto baseMapOpt = GViS::Visualize::ColorMapManager::instance().getMap(paleteId);
@@ -124,12 +188,8 @@ void PropertyInspector::handleCreateCustomPalete() {
         QMessageBox::warning(this, "Ошибка", "Текущая палитра не найдена. Невозможно создать на ее основе.");
         return;
     }
-    // Если палитра не найдена, берем первую дефолтную
-    Visualize::ColorMap baseMap = baseMapOpt.has_value()
-                                      ? baseMapOpt.value()
-                                      : Visualize::ColorMapManager::instance().getAllMaps().first();
+    Visualize::ColorMap baseMap = baseMapOpt.value();
 
-    // 2. Создаем новую палитру на основе выбранной
     ColorMapEditorDialog dialog(baseMap, ColorMapEditorDialog::Mode::Create, this);
     connect(&dialog,
             &ColorMapEditorDialog::savePaletteRequested,
@@ -143,15 +203,47 @@ void PropertyInspector::handleCreateCustomPalete() {
             &GViS::Core::Controllers::ProjectController::paletteLoaded,
             &dialog,
             &ColorMapEditorDialog::onPaletteLoaded);
-    // 3. Открываем окно и ждем. Выполнение кода здесь останавливается,
-    // пока пользователь не нажмет Ok или Cancel
     if (dialog.exec() == QDialog::Accepted) {
-        // 4. Забираем готовую палитру из окна
         Visualize::ColorMap customMap = dialog.getEditedMap();
-
-        // 5. Сохраняем в менеджер
-        auto& manager = GViS::Visualize::ColorMapManager::instance();
+        auto& manager = Visualize::ColorMapManager::instance();
         manager.AddCustomMap(customMap);
+    }
+}
+
+void PropertyInspector::handleCreateCustomPalete(ColorMapComboBox* combo) {
+    auto& manager = Visualize::ColorMapManager::instance();
+    QUuid colorMapId;
+    if (combo == m_toolBarColorMap) {
+        colorMapId = m_toolBarSelectedPaletteId;
+    } else if (combo) {
+        colorMapId = combo->currentData().toUuid();
+    }
+
+    if (colorMapId.isNull())
+        colorMapId = Visualize::ColorMapPresets::getPresetByName("Plasma").id;
+
+    const auto baseMapOpt = manager.getMap(colorMapId);
+    if (!baseMapOpt.has_value()) {
+        QMessageBox::warning(this, "Ошибка",
+                             "Текущая палитра не найдена. Невозможно создать на ее основе.");
+        return;
+    }
+
+    ColorMapEditorDialog dialog(baseMapOpt.value(), ColorMapEditorDialog::Mode::Create, this);
+    connect(&dialog,
+            &ColorMapEditorDialog::savePaletteRequested,
+            m_app->projectController(),
+            &GViS::Core::Controllers::ProjectController::savePalette);
+    connect(&dialog,
+            &ColorMapEditorDialog::loadPaletteRequested,
+            m_app->projectController(),
+            &GViS::Core::Controllers::ProjectController::loadPalette);
+    connect(m_app->projectController(),
+            &GViS::Core::Controllers::ProjectController::paletteLoaded,
+            &dialog,
+            &ColorMapEditorDialog::onPaletteLoaded);
+    if (dialog.exec() == QDialog::Accepted) {
+        Visualize::ColorMapManager::instance().AddCustomMap(dialog.getEditedMap());
     }
 }
 void PropertyInspector::handleEditPalete() {
@@ -189,8 +281,56 @@ void PropertyInspector::handleEditPalete() {
             &ColorMapEditorDialog::onPaletteLoaded);
     if (dialog.exec() == QDialog::Accepted) {
         Visualize::ColorMap editedMap = dialog.getEditedMap();
-        // При редактировании сохраняем ID палитры, а имя берем из диалога.
         editedMap.id       = baseMap.id;
+        editedMap.isPreset = false;
+
+        auto& manager = GViS::Visualize::ColorMapManager::instance();
+        manager.AddCustomMap(editedMap);
+    }
+}
+
+void PropertyInspector::handleEditPalete(ColorMapComboBox* combo) {
+    auto& manager = Visualize::ColorMapManager::instance();
+    QUuid colorMapId;
+    if (combo == m_toolBarColorMap) {
+        colorMapId = m_toolBarSelectedPaletteId;
+    } else if (combo) {
+        colorMapId = combo->currentData().toUuid();
+    }
+
+    if (colorMapId.isNull()) {
+        QMessageBox::warning(this, "Ошибка", "Сначала выберите палитру для редактирования.");
+        return;
+    }
+
+    const auto baseMapOpt = manager.getMap(colorMapId);
+
+    if (!baseMapOpt.has_value()) {
+        QMessageBox::warning(this, "Ошибка", "Текущая палитра не найдена. Невозможно отредактировать.");
+        return;
+    }
+    if (baseMapOpt.value().isPreset) {
+        QMessageBox::warning(this,
+                             "Ошибка",
+                             "Невозможно редактировать пресет. Создайте копию палитры и редактируйте ее.");
+        return;
+    }
+    ColorMapEditorDialog dialog(baseMapOpt.value(), ColorMapEditorDialog::Mode::Edit, this);
+    connect(&dialog,
+            &ColorMapEditorDialog::savePaletteRequested,
+            m_app->projectController(),
+            &GViS::Core::Controllers::ProjectController::savePalette);
+    connect(&dialog,
+            &ColorMapEditorDialog::loadPaletteRequested,
+            m_app->projectController(),
+            &GViS::Core::Controllers::ProjectController::loadPalette);
+    connect(m_app->projectController(),
+            &GViS::Core::Controllers::ProjectController::paletteLoaded,
+            &dialog,
+            &ColorMapEditorDialog::onPaletteLoaded);
+    if (dialog.exec() == QDialog::Accepted) {
+        Visualize::ColorMap editedMap = dialog.getEditedMap();
+        editedMap.id       = baseMapOpt->id;
         editedMap.isPreset = false;
 
         auto& manager = GViS::Visualize::ColorMapManager::instance();
@@ -211,9 +351,13 @@ void PropertyInspector::handleCurrentVisualizeColumnChange(int index) {
 void PropertyInspector::setCurrentElement(const QUuid& id, Models::DataTreeItem::Type type) {
     // Если id пустой или выбран не слой — блокируем панель и сбрасываем id
     if (id.isNull() || type != Models::DataTreeItem::Type::LayerItem) {
-        // m_currentNodeId = QUuid();
-        // this->setEnabled(false);
-        // m_dynamicEditor->setSettings(nullptr);
+        m_toolBarHasLayer = false;
+        if (m_toolBarColorMap) {
+            QSignalBlocker blocker(m_toolBarColorMap);
+            m_toolBarColorMap->setProperty("keepPopupOpenOnSelection", true);
+            m_toolBarColorMap->setShowCurrentPaletteInHeader(false);
+            m_toolBarColorMap->setHeaderText(tr("Color Palettes"));
+        }
         return;
     }
     // Сюда доходим только если выбран корректный слой
@@ -221,6 +365,7 @@ void PropertyInspector::setCurrentElement(const QUuid& id, Models::DataTreeItem:
     if (layer) {
         m_currentElementId = layer->layerId();
         m_currentNodeId    = layer->dataNodeId();
+        m_toolBarHasLayer = true;
         this->setEnabled(true);
     }
     updateWidgets();
@@ -251,6 +396,14 @@ void PropertyInspector::updateWidgets() {
     if (index != -1) {
         ui->combo_colormap->setCurrentIndex(index);
         handlePaletteChange(index);
+        if (m_toolBarColorMap) {
+            QSignalBlocker blocker(m_toolBarColorMap);
+            m_toolBarColorMap->setProperty("keepPopupOpenOnSelection", false);
+            m_toolBarColorMap->setCurrentIndex(
+                m_toolBarColorMap->findData(layer->getSettings()->colorMapId()));
+            m_toolBarColorMap->setShowCurrentPaletteInHeader(true);
+            m_toolBarSelectedPaletteId = layer->getSettings()->colorMapId();
+        }
     }
 
     m_dynamicEditor->setSettings(layer->getSettings().get());
@@ -258,16 +411,32 @@ void PropertyInspector::updateWidgets() {
 }
 
 void PropertyInspector::handlePaletteChange(int index) {
-    if (m_currentNodeId.isNull())
-        return;
+    handlePaletteChange(ui->combo_colormap, index);
+}
 
-    // Достаем тип палитры из выбранного пункта
-    auto colorMapId   = ui->combo_colormap->itemData(index).value<QUuid>();
-    auto layer        = m_app->layerController()->getLayerById(m_currentElementId);
-    auto colorMap_ptr = GViS::Visualize::ColorMapManager::instance().getMap(colorMapId);
-    if (colorMap_ptr.has_value()) {
-        ui->colorbarWidget->setColorMap(colorMap_ptr.value());
+void PropertyInspector::handlePaletteChange(ColorMapComboBox* combo, int index) {
+    if (!combo || index < 0) return;
+
+    const auto colorMapId = combo->itemData(index).toUuid();
+    const auto colorMap = Visualize::ColorMapManager::instance().getMap(colorMapId);
+    if (!colorMap.has_value()) return;
+
+    if (combo == m_toolBarColorMap && !m_toolBarHasLayer) {
+        m_toolBarSelectedPaletteId = colorMapId;
+        return;
     }
+
+    ui->colorbarWidget->setColorMap(colorMap.value());
+    if (combo != ui->combo_colormap) {
+        if (combo == m_toolBarColorMap)
+            m_toolBarSelectedPaletteId = colorMapId;
+        QSignalBlocker blocker(ui->combo_colormap);
+        ui->combo_colormap->setCurrentIndex(ui->combo_colormap->findData(colorMapId));
+    }
+
+    if (m_currentNodeId.isNull()) return;
+    auto layer        = m_app->layerController()->getLayerById(m_currentElementId);
+    if (!layer) return;
     layer->getSettings()->setColorMapId(colorMapId);
     layer->getView().lock()->render();
 }

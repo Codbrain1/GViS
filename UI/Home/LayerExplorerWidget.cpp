@@ -87,6 +87,8 @@ class CustomSortProxyModel : public QSortFilterProxyModel {
     invalidateFilter();
   }
 
+  void refreshFilter() { invalidateFilter(); }
+
  private:
   std::function<bool(const QModelIndex&, const QModelIndex&)> m_comparator;
 
@@ -205,6 +207,13 @@ LayerExplorerWidget::LayerExplorerWidget(Core::AppCore* app, QWidget* parent)
         0);  // Фильтруем по первой колонке (название слоя)
     proxyModel->setFilterCaseSensitivity(Qt::CaseInsensitive);
     proxyModel->setDynamicSortFilter(true);
+
+    // The load state is read from the memory column while the tree can emit a
+    // broad dataChanged signal for the node. Force a filter reevaluation so
+    // the visible rows follow the current state immediately.
+    connect(actualDataModel, &QAbstractItemModel::dataChanged, proxyModel,
+            [proxyModel](const QModelIndex&, const QModelIndex&,
+                         const QList<int>&) { proxyModel->refreshFilter(); });
 
     // В QTreeView устанавливаем ИМЕННО прокси-модель
     ui->treeView_Layers->setModel(proxyModel);
@@ -607,6 +616,12 @@ void LayerExplorerWidget::setupToolButtons() {
     regexFilterMenu->addAction(expressionAction);
 
     ui->toolButton_FilterByEquation->setMenu(regexFilterMenu);
+    connect(regexFilterMenu, &QMenu::aboutToShow, this, [this]() {
+      if (!ui->toolButton_FilterByEquation->isChecked())
+        ui->toolButton_FilterByEquation->setChecked(true);
+      m_filterExpressionEdit->setEnabled(true);
+      m_filterExpressionEdit->setFocus();
+    });
     connect(ui->toolButton_FilterByEquation, &QToolButton::toggled, this,
             &LayerExplorerWidget::handleFilterEquationToggled);
     connect(m_filterExpressionEdit, &QLineEdit::textChanged, this,
@@ -680,6 +695,11 @@ void LayerExplorerWidget::updateToolbarOverflow() {
 
   const bool hasOverflow = visibleCount < m_toolbarButtons.size();
   for (int i = 0; i < m_toolbarButtons.size(); ++i) {
+    // Keep the button's popup menu available when the button is moved into
+    // the overflow menu. This is required for QWidgetAction-based menus such
+    // as the regular-expression filter.
+    m_overflowActions.at(i)->setMenu(m_toolbarButtons.at(i)->menu());
+
     const bool visible = i < visibleCount;
     m_toolbarButtons.at(i)->setVisible(visible);
     m_overflowActions.at(i)->setVisible(!visible);
@@ -1470,6 +1490,10 @@ void LayerExplorerWidget::handleFilterEquationLineChange(const QString& line) {
     m_filterExpressionEdit->setStyleSheet(
         "QLineEdit { border: 1px solid red; }");
     m_filterExpressionEdit->setToolTip(expression.errorString());
+    if (auto* proxy = qobject_cast<CustomSortProxyModel*>(
+            ui->treeView_Layers->model())) {
+      proxy->setRegularExpressionFilterEnabled(false);
+    }
     return;
   }
 

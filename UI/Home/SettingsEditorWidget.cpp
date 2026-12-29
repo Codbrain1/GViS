@@ -1,5 +1,9 @@
 #include "SettingsEditorWidget.h"
-#include "Visualize/Layers/LayerSettings.h"
+
+#include <qabstractspinbox.h>
+#include <qcustomplot.h>
+#include <qnamespace.h>
+
 #include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
@@ -12,227 +16,235 @@
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QSpinBox>
-#include <qabstractspinbox.h>
-#include <qcustomplot.h>
+
+#include "Visualize/Layers/LayerSettings.h"
 
 namespace GViS::UI {
 SettingsEditorWidget::SettingsEditorWidget(QWidget* parent)
     : QWidget(parent), m_layout(new QFormLayout(this)) {
-    m_layout->setLabelAlignment(Qt::AlignLeft);
-    m_layout->setRowWrapPolicy(QFormLayout::DontWrapRows);
-    m_layout->setFieldGrowthPolicy(QFormLayout::FieldsStayAtSizeHint);
-    m_layout->setFormAlignment(Qt::AlignTop | Qt::AlignLeft);
+  m_layout->setLabelAlignment(Qt::AlignLeft);
+  m_layout->setRowWrapPolicy(QFormLayout::DontWrapRows);
+  m_layout->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+  m_layout->setFormAlignment(Qt::AlignTop | Qt::AlignLeft);
 }
 
-void SettingsEditorWidget::setSettings(GViS::Visualize::Layers::LayerSettings* settings) {
-    if (m_settings == settings)
-        return;
+void SettingsEditorWidget::setSettings(
+    GViS::Visualize::Layers::LayerSettings* settings) {
+  if (m_settings == settings) return;
 
-    // Отключаем старый объект, если он был привязан
-    if (m_settings)
-        m_settings->disconnect(this);
-    else {
-        clearEditor();
-    }
-
-    m_settings = settings;
+  // Отключаем старый объект, если он был привязан
+  if (m_settings)
+    m_settings->disconnect(this);
+  else {
     clearEditor();
+  }
 
-    if (!m_settings)
-        return;
+  m_settings = settings;
+  clearEditor();
 
-    const QMetaObject* mo = m_settings->metaObject();
+  if (!m_settings) return;
 
-    // Пропускаем свойства самого базового QObject и собираем всю цепочку наследования
-    for (int i = QObject::staticMetaObject.propertyCount(); i < mo->propertyCount(); ++i) {
-        QMetaProperty prop         = mo->property(i);
-        QString       propertyName = QString::fromLatin1(prop.name());
+  const QMetaObject* mo = m_settings->metaObject();
 
-        // Черный список: игнорируем свойства, которые PropertyInspector рендерит кастомно вверху панели
-        if (propertyName == "colorMapId" || propertyName == "colorByField" || propertyName == "mode") {
-            continue;
-        }
+  // Пропускаем свойства самого базового QObject и собираем всю цепочку
+  // наследования
+  for (int i = QObject::staticMetaObject.propertyCount();
+       i < mo->propertyCount(); ++i) {
+    QMetaProperty prop = mo->property(i);
+    QString propertyName = QString::fromLatin1(prop.name());
 
-        createRowForProperty(prop);
+    // Черный список: игнорируем свойства, которые PropertyInspector рендерит
+    // кастомно вверху панели
+    if (propertyName == "colorMapId" || propertyName == "colorByField" ||
+        propertyName == "mode") {
+      continue;
     }
 
-    // Загружаем актуальные значения и выставляем доступность (setEnabled) полей
-    updateUiValues();
+    createRowForProperty(prop);
+  }
 
-    // Подписываемся на сигнал изменений изнутри движка/модели для автообновления UI
-    connect(m_settings,
-            &GViS::Visualize::Layers::LayerSettings::changed,
-            this,
-            &SettingsEditorWidget::updateUiValues);
-    connect(m_settings,
-            &GViS::Visualize::Layers::LayerSettings::calculatedRangeChanged,
-            this,
-            &SettingsEditorWidget::updateUiValues);
+  // Загружаем актуальные значения и выставляем доступность (setEnabled) полей
+  updateUiValues();
+
+  // Подписываемся на сигнал изменений изнутри движка/модели для автообновления
+  // UI
+  connect(m_settings, &GViS::Visualize::Layers::LayerSettings::changed, this,
+          &SettingsEditorWidget::updateUiValues);
+  connect(m_settings,
+          &GViS::Visualize::Layers::LayerSettings::calculatedRangeChanged, this,
+          &SettingsEditorWidget::updateUiValues);
 }
 
 void SettingsEditorWidget::createRowForProperty(const QMetaProperty& prop) {
-    QString         propertyName = QString::fromLatin1(prop.name());
-    QVariant        value        = prop.read(m_settings);
-    QMetaType::Type type         = static_cast<QMetaType::Type>(prop.metaType().id());
-    QString         labelText    = m_settings->propertyDisplayName(propertyName);
+  QString propertyName = QString::fromLatin1(prop.name());
+  QVariant value = prop.read(m_settings);
+  QMetaType::Type type = static_cast<QMetaType::Type>(prop.metaType().id());
+  QString labelText = m_settings->propertyDisplayName(propertyName);
 
-    QWidget* editorWidget = nullptr;
+  QWidget* editorWidget = nullptr;
 
-    if (prop.isEnumType()) {
-        auto*     combo    = new QComboBox(this);
-        QMetaEnum metaEnum = prop.enumerator();
+  if (prop.isEnumType()) {
+    auto* combo = new QComboBox(this);
+    QMetaEnum metaEnum = prop.enumerator();
 
-        for (int i = 0; i < metaEnum.keyCount(); ++i) {
-            QString key = QString::fromLatin1(metaEnum.key(i));
-            // Запрашиваем красивое имя у настроек
-            QString displayName = m_settings->enumValueDisplayName(propertyName, key);
-            combo->addItem(displayName, metaEnum.value(i));
-        }
-
-        combo->setCurrentIndex(combo->findData(value.toInt()));
-
-        connect(combo,
-                QOverload<int>::of(&QComboBox::currentIndexChanged),
-                this,
-                [this, prop, combo](int index) {
-                    int enumValue = combo->itemData(index).toInt();
-                    if (m_settings)
-                        prop.write(m_settings, enumValue);
-                });
-        editorWidget = combo;
-    } else if (type == QMetaType::Bool) {
-        auto* cb = new QCheckBox(this);
-        cb->setChecked(value.toBool());
-        connect(cb, &QCheckBox::toggled, this, [this, prop](bool checked) {
-            if (m_settings)
-                prop.write(m_settings, checked);
-        });
-        editorWidget = cb;
-    } else if (type == QMetaType::Double || type == QMetaType::Float) {
-        auto* sb = new QDoubleSpinBox(this);
-
-        // Первично настраиваем ограничения из нашей структуры
-        auto constraints = m_settings->propertyConstraints(propertyName);
-        sb->setAccelerated(true);
-        sb->setRange(constraints.min, constraints.max);
-        sb->setDecimals(constraints.decimals);
-        sb->setSingleStep(QAbstractSpinBox::AdaptiveDecimalStepType);
-
-        sb->setValue(value.toDouble());
-        connect(sb, &QDoubleSpinBox::valueChanged, this, [this, prop](double val) {
-            if (m_settings)
-                prop.write(m_settings, val);
-        });
-        editorWidget = sb;
-    } else if (type == QMetaType::Int) {
-        auto*      sb          = new QSpinBox(this);
-        const auto constraints = m_settings->propertyConstraints(propertyName);
-        sb->setAccelerated(true);
-        sb->setRange(static_cast<int>(constraints.min), static_cast<int>(constraints.max));
-        sb->setSingleStep(static_cast<int>(constraints.step));
-        sb->setValue(value.toInt());
-        connect(sb, &QSpinBox::valueChanged, this, [this, prop](int val) {
-            if (m_settings)
-                prop.write(m_settings, val);
-        });
-        editorWidget = sb;
-    } else if (type == QMetaType::QString) {
-        auto* le = new QLineEdit(this);
-        le->setText(value.toString());
-        connect(le, &QLineEdit::textChanged, this, [this, prop](const QString& text) {
-            if (m_settings)
-                prop.write(m_settings, text);
-        });
-        editorWidget = le;
-    } else if (type == QMetaType::QColor) {
-        auto* btn = new QPushButton(this);
-        updateColorButton(btn, value.value<QColor>());
-        connect(btn, &QPushButton::clicked, this, [this, btn, prop]() {
-            QColor current = prop.read(m_settings).value<QColor>();
-            QColor chosen =
-                QColorDialog::getColor(current,
-                                       this,
-                                       QCoreApplication::translate("SettingsEditorWidget", "Select color"));
-            if (chosen.isValid()) {
-                if (m_settings)
-                    prop.write(m_settings, chosen);
-                updateColorButton(btn, chosen);
-            }
-        });
-        editorWidget = btn;
+    for (int i = 0; i < metaEnum.keyCount(); ++i) {
+      QString key = QString::fromLatin1(metaEnum.key(i));
+      // Запрашиваем красивое имя у настроек
+      QString displayName = m_settings->enumValueDisplayName(propertyName, key);
+      combo->addItem(displayName, metaEnum.value(i));
     }
 
-    if (editorWidget) {
-        auto* label = new QLabel(labelText, this);
-        label->setWordWrap(true);
-        label->setMinimumWidth(150);
-        label->setMaximumWidth(300);
-        label->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
+    combo->setCurrentIndex(combo->findData(value.toInt()));
 
-        m_layout->addRow(label, editorWidget);
-        m_editors[propertyName] = editorWidget;
-    }
+    connect(combo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            [this, prop, combo](int index) {
+              int enumValue = combo->itemData(index).toInt();
+              if (m_settings) prop.write(m_settings, enumValue);
+            });
+    editorWidget = combo;
+  } else if (type == QMetaType::Bool) {
+    auto* cb = new QCheckBox(this);
+    cb->setChecked(value.toBool());
+    connect(cb, &QCheckBox::toggled, this, [this, prop](bool checked) {
+      if (m_settings) prop.write(m_settings, checked);
+    });
+    editorWidget = cb;
+
+  } else if (type == QMetaType::Double || type == QMetaType::Float) {
+    auto* sb = new QDoubleSpinBox(this);
+
+    // Первично настраиваем ограничения из нашей структуры
+    auto constraints = m_settings->propertyConstraints(propertyName);
+    sb->setAccelerated(true);
+    sb->setRange(constraints.min, constraints.max);
+    sb->setDecimals(constraints.decimals);
+    sb->setSingleStep(QAbstractSpinBox::AdaptiveDecimalStepType);
+
+    sb->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    sb->setMinimumWidth(80);  // чтобы цифры и стрелки не слипались
+    sb->setMaximumWidth(220);
+
+    sb->setValue(value.toDouble());
+    connect(sb, &QDoubleSpinBox::valueChanged, this, [this, prop](double val) {
+      if (m_settings) prop.write(m_settings, val);
+    });
+    editorWidget = sb;
+
+  } else if (type == QMetaType::Int) {
+    auto* sb = new QSpinBox(this);
+    const auto constraints = m_settings->propertyConstraints(propertyName);
+    sb->setAccelerated(true);
+    sb->setRange(static_cast<int>(constraints.min),
+                 static_cast<int>(constraints.max));
+    sb->setSingleStep(static_cast<int>(constraints.step));
+
+    sb->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    sb->setMinimumWidth(80);  // чтобы цифры и стрелки не слипались
+    sb->setMaximumWidth(220);
+
+    sb->setValue(value.toInt());
+    connect(sb, &QSpinBox::valueChanged, this, [this, prop](int val) {
+      if (m_settings) prop.write(m_settings, val);
+    });
+    editorWidget = sb;
+
+  } else if (type == QMetaType::QString) {
+    auto* le = new QLineEdit(this);
+    le->setText(value.toString());
+    connect(le, &QLineEdit::textChanged, this,
+            [this, prop](const QString& text) {
+              if (m_settings) prop.write(m_settings, text);
+            });
+    editorWidget = le;
+  } else if (type == QMetaType::QColor) {
+    auto* btn = new QPushButton(this);
+    updateColorButton(btn, value.value<QColor>());
+    connect(btn, &QPushButton::clicked, this, [this, btn, prop]() {
+      QColor current = prop.read(m_settings).value<QColor>();
+      QColor chosen = QColorDialog::getColor(
+          current, this,
+          QCoreApplication::translate("SettingsEditorWidget", "Select color"));
+      if (chosen.isValid()) {
+        if (m_settings) prop.write(m_settings, chosen);
+        updateColorButton(btn, chosen);
+      }
+    });
+    editorWidget = btn;
+  }
+
+  if (editorWidget) {
+    auto* label = new QLabel(labelText, this);
+    label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    label->setWordWrap(true);
+    label->setMinimumWidth(150);
+    label->setMaximumWidth(300);
+    label->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
+
+    m_layout->addRow(label, editorWidget);
+    m_editors[propertyName] = editorWidget;
+  }
 }
 
-void SettingsEditorWidget::updateColorButton(QPushButton* btn, const QColor& color) {
-    btn->setText(color.name(QColor::HexArgb));
-    btn->setStyleSheet(QString("background-color: %1; color: %2; font-weight: bold;")
-                           .arg(color.name())
-                           .arg(color.lightness() > 128 ? "black" : "white"));
+void SettingsEditorWidget::updateColorButton(QPushButton* btn,
+                                             const QColor& color) {
+  btn->setText(color.name(QColor::HexArgb));
+  btn->setStyleSheet(
+      QString("background-color: %1; color: %2; font-weight: bold;")
+          .arg(color.name())
+          .arg(color.lightness() > 128 ? "black" : "white"));
 }
 
 void SettingsEditorWidget::updateUiValues() {
-    if (!m_settings)
-        return;
+  if (!m_settings) return;
 
-    const QMetaObject* mo = m_settings->metaObject();
+  const QMetaObject* mo = m_settings->metaObject();
 
-    for (auto it = m_editors.constBegin(); it != m_editors.constEnd(); ++it) {
-        QString propName = it.key();
-        int     idx      = mo->indexOfProperty(propName.toUtf8().constData());
-        if (idx < 0)
-            continue;
+  for (auto it = m_editors.constBegin(); it != m_editors.constEnd(); ++it) {
+    QString propName = it.key();
+    int idx = mo->indexOfProperty(propName.toUtf8().constData());
+    if (idx < 0) continue;
 
-        QVariant value        = mo->property(idx).read(m_settings);
-        QWidget* editorWidget = it.value();
+    QVariant value = mo->property(idx).read(m_settings);
+    QWidget* editorWidget = it.value();
 
-        // Важно: блокируем сигналы конкретного виджета, чтобы изменение значения
-        // из кода программно не триггерило обратно лямбду prop.write()
-        QSignalBlocker blocker(editorWidget);
+    // Важно: блокируем сигналы конкретного виджета, чтобы изменение значения
+    // из кода программно не триггерило обратно лямбду prop.write()
+    QSignalBlocker blocker(editorWidget);
 
-        if (auto* cb = qobject_cast<QCheckBox*>(editorWidget))
-            cb->setChecked(value.toBool());
-        else if (auto* sb = qobject_cast<QDoubleSpinBox*>(editorWidget)) {
-            // КРИТИЧЕСКИЙ МОМЕНТ: Пересчитываем шаг и границы диапазона на лету!
-            auto constraints = m_settings->propertyConstraints(propName);
-            sb->setRange(constraints.min, constraints.max);
-            sb->setDecimals(constraints.decimals);
-            sb->setSingleStep(constraints.step); // Шаг адаптируется автоматически!
+    if (auto* cb = qobject_cast<QCheckBox*>(editorWidget))
+      cb->setChecked(value.toBool());
+    else if (auto* sb = qobject_cast<QDoubleSpinBox*>(editorWidget)) {
+      // КРИТИЧЕСКИЙ МОМЕНТ: Пересчитываем шаг и границы диапазона на лету!
+      auto constraints = m_settings->propertyConstraints(propName);
+      sb->setRange(constraints.min, constraints.max);
+      sb->setDecimals(constraints.decimals);
+      sb->setSingleStep(constraints.step);  // Шаг адаптируется автоматически!
 
-            sb->setValue(value.toDouble());
-        } else if (auto* sb = qobject_cast<QSpinBox*>(editorWidget)) {
-            const auto constraints = m_settings->propertyConstraints(propName);
-            sb->setRange(static_cast<int>(constraints.min), static_cast<int>(constraints.max));
-            sb->setSingleStep(static_cast<int>(constraints.step));
-            sb->setValue(value.toInt());
-        } else if (auto* le = qobject_cast<QLineEdit*>(editorWidget))
-            le->setText(value.toString());
-        else if (auto* btn = qobject_cast<QPushButton*>(editorWidget))
-            updateColorButton(btn, value.value<QColor>());
+      sb->setValue(value.toDouble());
+    } else if (auto* sb = qobject_cast<QSpinBox*>(editorWidget)) {
+      const auto constraints = m_settings->propertyConstraints(propName);
+      sb->setRange(static_cast<int>(constraints.min),
+                   static_cast<int>(constraints.max));
+      sb->setSingleStep(static_cast<int>(constraints.step));
+      sb->setValue(value.toInt());
+    } else if (auto* le = qobject_cast<QLineEdit*>(editorWidget))
+      le->setText(value.toString());
+    else if (auto* btn = qobject_cast<QPushButton*>(editorWidget))
+      updateColorButton(btn, value.value<QColor>());
 
-        // Запрашиваем у класса, активно ли свойство в текущий момент (например, заблокирован ли радиус)
-        bool isEnabled = m_settings->isPropertyEnabled(propName);
-        editorWidget->setEnabled(isEnabled);
-    }
+    // Запрашиваем у класса, активно ли свойство в текущий момент (например,
+    // заблокирован ли радиус)
+    bool isEnabled = m_settings->isPropertyEnabled(propName);
+    editorWidget->setEnabled(isEnabled);
+  }
 }
 
 void SettingsEditorWidget::clearEditor() {
-    m_editors.clear();
-    QLayoutItem* item;
-    while ((item = m_layout->takeAt(0)) != nullptr) {
-        if (item->widget())
-            delete item->widget();
-        delete item;
-    }
+  m_editors.clear();
+  QLayoutItem* item;
+  while ((item = m_layout->takeAt(0)) != nullptr) {
+    if (item->widget()) delete item->widget();
+    delete item;
+  }
 }
-} // namespace GViS::UI
+}  // namespace GViS::UI

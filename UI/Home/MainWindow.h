@@ -1,6 +1,7 @@
 #pragma once
 #include <qaction.h>
 #include <qdockwidget.h>
+#include <qevent.h>
 #include <qmainwindow.h>
 #include <qobject.h>
 #include <qpalette.h>
@@ -100,6 +101,10 @@ class MainWindow : public QMainWindow {
   void setupSlots();
 
  protected:
+  bool event(QEvent* event) override;
   bool eventFilter(QObject* watched, QEvent* event) override;
+
+ private:
+  bool m_mainWindowVisibilityChanging = false;
 };
 }  // namespace GViS::UI
