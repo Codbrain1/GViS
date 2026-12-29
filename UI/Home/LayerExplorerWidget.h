@@ -1,28 +1,31 @@
 #pragma once
-#include "Core/AppCore/AppCore.h"
-#include "Core/ObjectRegistry/ObjectRegistry.h"
-#include "Enums/CoreEnums.h"
-#include "Models/DataTreeModel/DataTreeModel.h"
-#include "SelectExperimentDialog.h"
-#include "Structures/ObjectRegistryStructures.h"
-#include <QListWidget>
+#include <qabstractitemmodel.h>
+#include <qaction.h>
+#include <qcontainerfwd.h>
+#include <qlist.h>
+#include <qobject.h>
+#include <qtmetamacros.h>
+#include <qtoolbutton.h>
+#include <qtreewidget.h>
+#include <quuid.h>
+#include <qwidget.h>
+
 #include <QLineEdit>
+#include <QListWidget>
 #include <QObject>
 #include <QPersistentModelIndex>
 #include <QVariant>
 #include <QWidget>
 #include <functional>
 #include <memory>
-#include <qaction.h>
-#include <qabstractitemmodel.h>
-#include <qcontainerfwd.h>
-#include <qlist.h>
-#include <qobject.h>
-#include <qtmetamacros.h>
-#include <qtreewidget.h>
-#include <qtoolbutton.h>
-#include <quuid.h>
-#include <qwidget.h>
+
+#include "Core/AppCore/AppCore.h"
+#include "Core/ObjectRegistry/ObjectRegistry.h"
+#include "Enums/CoreEnums.h"
+#include "Models/DataTreeModel/DataTreeModel.h"
+#include "SelectExperimentDialog.h"
+#include "Structures/ObjectRegistryStructures.h"
+
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -33,142 +36,158 @@ QT_END_NAMESPACE
 namespace GViS::UI {
 
 class LayerExplorerWidget : public QWidget {
-    Q_OBJECT
-  public:
-    struct SelectedItem {
-        QUuid                      id;
-        Models::DataTreeItem::Type type;
-    };
-    explicit LayerExplorerWidget(Core::AppCore* app, QWidget* parent = nullptr);
-    ~LayerExplorerWidget();
-    QList<SelectedItem> getSelectedIds() const;
+  Q_OBJECT
+ public:
+  struct SelectedItem {
+    QUuid id;
+    Models::DataTreeItem::Type type;
+  };
+  explicit LayerExplorerWidget(Core::AppCore* app, QWidget* parent = nullptr);
+  ~LayerExplorerWidget();
+  QList<SelectedItem> getSelectedIds() const;
+  void setPropertyInspectorVisible(bool visible);
 
-  signals:
-    void selectionChanged(const QList<SelectedItem>& selectedIds);
-    void nodeSelectionActivated(const QUuid& id);
-    void removalObjectRequested(const QUuid& id);
-    void removalLayerRequested(const QUuid& id);
-    void layerStructureChanged(const Models::DataTreeModel::TreeMode mode);
-    void snapshotCompleteForTimeSlider(const QUuid& snapshotId);
-    // сигнал вызывающийся при выборе нового эксперимента для отображения
-    void targetVisualiseExperimentChanged(const QUuid& experimentId);
+ signals:
+  void selectionChanged(const QList<SelectedItem>& selectedIds);
+  void nodeSelectionActivated(const QUuid& id);
+  void removalObjectRequested(const QUuid& id);
+  void removalLayerRequested(const QUuid& id);
+  void layerStructureChanged(const Models::DataTreeModel::TreeMode mode);
+  void snapshotCompleteForTimeSlider(const QUuid& snapshotId);
+  // сигнал вызывающийся при выборе нового эксперимента для отображения
+  void targetVisualiseExperimentChanged(const QUuid& experimentId);
 
-    // ------ отвечает за отображение меню с настройками ------
-    void propertyInspectorVisibleRequested(const bool isVisible);
+  // ------ отвечает за отображение меню с настройками ------
+  void propertyInspectorVisibleRequested(const bool isVisible);
 
-  private slots:
+ private slots:
 
-    // общие кнопки
-    void handleReadSchenmeChange(int index);
-    void handleStructureViewChange(int index);
-    // ---------------------------------------------------------
-    // @SECTION: Редактор слоев
-    // ---------------------------------------------------------
+  // общие кнопки
+  void handleReadSchenmeChange(int index);
+  void handleStructureViewChange(int index);
+  // ---------------------------------------------------------
+  // @SECTION: Редактор слоев
+  // ---------------------------------------------------------
 
-    // поиск по слоям
-    void handleFindLayerChange(const QString& line);
-    void handleSearchResultClicked(QListWidgetItem* item);
-    // ------ сортировка слоев ------
-    // true -- прямой порядок A - Я, A - Z; false -- обратный порядок Я - A , Z - A
-    void handleSortByAlphabetically(const bool direct);
-    void handleSortByTimestemp(const bool direct);
-    void handleResetSortToDefault();
+  // поиск по слоям
+  void handleFindLayerChange(const QString& line);
+  void handleSearchResultClicked(QListWidgetItem* item);
+  // ------ сортировка слоев ------
+  // true -- прямой порядок A - Я, A - Z; false -- обратный порядок Я - A , Z -
+  // A
+  void handleSortByAlphabetically(const bool direct);
+  void handleSortByTimestemp(const bool direct);
+  void handleResetSortToDefault();
 
-    //  ------ добавление слоев в редактор слоев ------
-    // порождают ноду/контейнер данных в ObjectRegistry
-    void handleAddLayer(); // добавление слоя (представления)
+  //  ------ добавление слоев в редактор слоев ------
+  // порождают ноду/контейнер данных в ObjectRegistry
+  void handleAddLayer();  // добавление слоя (представления)
 
-    // обработка запросов загрузки файлов из разных вкладок UI
-    void handleImportFilesRequestFromLayerEditor();
-    void handleImportFileRequestFromFileExplorer();
+  // обработка запросов загрузки файлов из разных вкладок UI
+  void handleImportFilesRequestFromLayerEditor();
+  void handleImportFileRequestFromFileExplorer();
 
-    // void on_actionAddSnapshot_clicked();   // добавление группы для слоев
-    void handleAddExperiment(); // добавление эксперимента
+  // void on_actionAddSnapshot_clicked();   // добавление группы для слоев
+  void handleAddExperiment();  // добавление эксперимента
 
-    void handleRemoveElement(); // удаляет объект в меню
+  void handleRemoveElement();  // удаляет объект в меню
 
-    // ------ управление видимостью слоев ------
-    void handleHideAll();        // скрывает все слои
-    void handleShowAll();        // отображает все слои
-    void handleHideSelected();   // скрывает только выбранные слои
-    void handleShowSelected();   // отображает только выбранные слои
-    void handleHideUnselected(); // скрывает невыбранные слои
+  // ------ управление видимостью слоев ------
+  void handleHideAll();         // скрывает все слои
+  void handleShowAll();         // отображает все слои
+  void handleHideSelected();    // скрывает только выбранные слои
+  void handleShowSelected();    // отображает только выбранные слои
+  void handleHideUnselected();  // скрывает невыбранные слои
 
-    // ------ управление фильтрами слоев ------
-    void handleFilterEquationToggled(const bool isChecked);   // фильтр по выражению // TODO
-    void handleFilterEquationLineChange(const QString& line); // изменить выражение фильтра // TODO
+  // ------ управление фильтрами слоев ------
+  void handleFilterEquationToggled(
+      const bool isChecked);  // фильтр по выражению
+  void handleFilterEquationLineChange(
+      const QString& line);  // изменить выражение фильтра
 
-    // ------ урпавление структурой слоев ------
-    void handleExpandAll();   // разверныть все
-    void handleCollapseAll(); // скрыть все
+  // ------ урпавление структурой слоев ------
+  void handleExpandAll();    // разверныть все
+  void handleCollapseAll();  // скрыть все
 
-    // ---------------------------------------------------------
-    // @SECTION: Проводник файлов
-    // ---------------------------------------------------------
+  // ---------------------------------------------------------
+  // @SECTION: Проводник файлов
+  // ---------------------------------------------------------
 
-    // ------ управление корневой директорией ------
-    // TODO: добавить лямбду для обработки нажатия кнопки выбора папки
-    void handleRootPathChange(const QString& line); // MINOR: возможно будет работать некорреткно
-    //  ------ Добавление/удаление данных ------
-    void handleCollapseAllFiles();
+  // ------ управление корневой директорией ------
+  // TODO: добавить лямбду для обработки нажатия кнопки выбора папки
+  void handleRootPathChange(
+      const QString& line);  // MINOR: возможно будет работать некорреткно
+  //  ------ Добавление/удаление данных ------
+  void handleCollapseAllFiles();
 
-    // поиск по файлам
-    void handleFindFile(const QString& line); // TODO
+  // поиск по файлам
+  void handleFindFile(const QString& line);  // TODO
 
-    void handleNodeSelected();
-    void handleShowCustomContexMenuForTreeViewElement(const QPoint& pos);
+  void handleNodeSelected();
+  void handleShowCustomContexMenuForTreeViewElement(const QPoint& pos);
 
-    // void onItemChanged(QTreeWidgetItem* item, int col);
+  // void onItemChanged(QTreeWidgetItem* item, int col);
 
-    void handleShowCustomContextMenuForFile(const QPoint& pos);
+  void handleShowCustomContextMenuForFile(const QPoint& pos);
 
-  private:
-    void resizeEvent(QResizeEvent* event) override;
-    void showEvent(QShowEvent* event) override;
-    void setupSlots();        // TODO
-    void setupToolButtons();  // TODO
-    void updateToolbarOverflow();
-    void setupFileExplorer(); // TODO
-    void handleShowLoadedLayers(const bool isChecked);   // только загруженные слои // TODO
-    void handleShowUnloadedLayers(const bool isChecked); // только незагруженные слои // TODO
-    void sortTreeHierarchyInternal(QTreeView*                                                  tree,
-                                   std::function<bool(const QModelIndex&, const QModelIndex&)> comparator,
-                                   Qt::SortOrder order = Qt::AscendingOrder);
+ private:
+  void resizeEvent(QResizeEvent* event) override;
+  void showEvent(QShowEvent* event) override;
+  void setupSlots();        // TODO
+  void setupToolButtons();  // TODO
+  void updateToolbarOverflow();
+  void setupFileExplorer();  // TODO
+  void handleShowLoadedLayers(
+      const bool isChecked);  // только загруженные слои // TODO
+  void handleShowUnloadedLayers(
+      const bool isChecked);  // только незагруженные слои // TODO
+  void sortTreeHierarchyInternal(
+      QTreeView* tree,
+      std::function<bool(const QModelIndex&, const QModelIndex&)> comparator,
+      Qt::SortOrder order = Qt::AscendingOrder);
 
-    // загрузка данных и добавление записи в реестр
-    void selectAndImportFilesInternal(const SelectExperimentDialogResult& result,
-                                      const QStringList&                  filePaths);
-    std::optional<SelectExperimentDialogResult>
-    selectExperimentDialogInternal(); // открывает диалог выбора эксперимента для добавления файлов
+  // загрузка данных и добавление записи в реестр
+  void selectAndImportFilesInternal(const SelectExperimentDialogResult& result,
+                                    const QStringList& filePaths);
+  std::optional<SelectExperimentDialogResult>
+  selectExperimentDialogInternal();  // открывает диалог выбора эксперимента для
+                                     // добавления файлов
 
-    Ui::LayerExplorerWidget* ui;
-    QListWidget*             m_searchPopup = nullptr; // отображает записи по поиску
-    QLineEdit*               m_filterExpressionEdit = nullptr;
-    Core::AppCore*           m_app;
-    Models::DataTreeModel*   m_treeModel = nullptr;
-    QList<QToolButton*>      m_toolbarButtons;
-    QList<QAction*>          m_overflowActions;
-    QToolButton*             m_overflowButton = nullptr;
+  Ui::LayerExplorerWidget* ui;
+  QListWidget* m_searchPopup = nullptr;  // отображает записи по поиску
+  QLineEdit* m_filterExpressionEdit = nullptr;
+  Core::AppCore* m_app;
+  Models::DataTreeModel* m_treeModel = nullptr;
+  QList<QToolButton*> m_toolbarButtons;
+  QList<QAction*> m_overflowActions;
+  QToolButton* m_overflowButton = nullptr;
 
-    // по умолчанию равен корню диска
-    QString                     m_root_path;
-    IO::ModelingProgrammVersion m_currentVersion = IO::ModelingProgrammVersion::V2;
+  // по умолчанию равен корню диска
+  QString m_root_path;
+  IO::ModelingProgrammVersion m_currentVersion =
+      IO::ModelingProgrammVersion::V2;
 
-    void setCheckStateRecursiveInternal(const QModelIndex& parentIndex, Qt::CheckState state);
-    void setCheckStateUnselectedRecursiveInternal(const QModelIndex&       parentIndex,
-                                                  const QSet<QModelIndex>& selectedIndexes,
-                                                  Qt::CheckState           state);
+  void setCheckStateRecursiveInternal(const QModelIndex& parentIndex,
+                                      Qt::CheckState state);
+  void setCheckStateUnselectedRecursiveInternal(
+      const QModelIndex& parentIndex, const QSet<QModelIndex>& selectedIndexes,
+      Qt::CheckState state);
 
-    void showCustomContextMenuForExperimentInternal(QMenu* menu, const QModelIndex& index);     // TODO
-    void showCustomContextMenuForSnapshotInternal(QMenu* menu, const QModelIndex& index);       // TODO
-    void showCustomContextMenuForDataNodeInternal(QMenu* menu, const QModelIndex& index);       // TODO
-    void showCustomContextMenuForComponentGroupInternal(QMenu* menu, const QModelIndex& index); // TODO
-    void showCustomContextMenuForLayerInternal(QMenu* menu, const QModelIndex& index);          // TODO
+  void showCustomContextMenuForExperimentInternal(
+      QMenu* menu, const QModelIndex& index);  // TODO
+  void showCustomContextMenuForSnapshotInternal(
+      QMenu* menu, const QModelIndex& index);  // TODO
+  void showCustomContextMenuForDataNodeInternal(
+      QMenu* menu, const QModelIndex& index);  // TODO
+  void showCustomContextMenuForComponentGroupInternal(
+      QMenu* menu, const QModelIndex& index);  // TODO
+  void showCustomContextMenuForLayerInternal(QMenu* menu,
+                                             const QModelIndex& index);  // TODO
 
-    void    searchTreeRecursively(const QModelIndex&  parent,
-                                  const QString&      text,
-                                  QAbstractItemModel* model,
-                                  QList<QModelIndex>& results);
-    QString buildItemContextString(const QModelIndex& index, QAbstractItemModel* model);
+  void searchTreeRecursively(const QModelIndex& parent, const QString& text,
+                             QAbstractItemModel* model,
+                             QList<QModelIndex>& results);
+  QString buildItemContextString(const QModelIndex& index,
+                                 QAbstractItemModel* model);
 };
-} // namespace GViS::UI
+}  // namespace GViS::UI

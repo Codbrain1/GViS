@@ -30,8 +30,8 @@
 #include <QLabel>
 #include <QMainWindow>
 #include <QMessageBox>
-#include <QPushButton>
 #include <QPixmap>
+#include <QPushButton>
 #include <QScreen>
 #include <QSettings>
 #include <QStyleHints>
@@ -183,8 +183,8 @@ QIcon tintIcon(const QIcon& icon, const QColor& color, const QSize& size) {
     for (int x = 0; x < image.width(); ++x) {
       const int alpha = qAlpha(image.pixel(x, y));
       if (alpha == 0) continue;
-      image.setPixelColor(x, y, QColor(color.red(), color.green(), color.blue(),
-                                      alpha));
+      image.setPixelColor(
+          x, y, QColor(color.red(), color.green(), color.blue(), alpha));
     }
   }
 
@@ -571,6 +571,10 @@ void MainWindow::setupSlots() {
                                                  ? Qt::RightDockWidgetArea
                                                  : Qt::BottomDockWidgetArea);
           });
+  connect(ui->dock_properties, &QDockWidget::visibilityChanged, this,
+          [this](const bool isVisible) {
+            m_layerExplorerWidget->setPropertyInspectorVisible(isVisible);
+          });
   connect(
       m_layerExplorerWidget.get(), &LayerExplorerWidget::layerStructureChanged,
       this,
@@ -860,13 +864,12 @@ void MainWindow::updateToolButtonIcons() {
 
     const QPalette::ColorGroup group =
         button->isEnabled() ? QPalette::Active : QPalette::Disabled;
-    const QColor color = (button->isChecked() || button->underMouse() ||
-                          button->isDown())
-                             ? QColor(Qt::white)
-                             : button->palette().color(group, QPalette::WindowText);
-    const QSize iconSize = button->iconSize().isValid()
-                               ? button->iconSize()
-                               : QSize(16, 16);
+    const QColor color =
+        (button->isChecked() || button->underMouse() || button->isDown())
+            ? QColor(Qt::white)
+            : button->palette().color(group, QPalette::WindowText);
+    const QSize iconSize =
+        button->iconSize().isValid() ? button->iconSize() : QSize(16, 16);
     button->setIcon(tintIcon(originalIcon, color, iconSize));
 
     if (!button->property("gvisIconColorConnected").toBool()) {
@@ -884,7 +887,7 @@ void MainWindow::updateMenuIcons() {
     for (QAction* action : menu->actions()) {
       if (!action->property("gvisOriginalIcon").isValid()) {
         action->setProperty("gvisOriginalIcon",
-                           QVariant::fromValue(action->icon()));
+                            QVariant::fromValue(action->icon()));
       }
 
       const QIcon originalIcon =
@@ -894,9 +897,9 @@ void MainWindow::updateMenuIcons() {
       const bool active = action == menu->activeAction();
       const QPalette::ColorGroup group =
           action->isEnabled() ? QPalette::Active : QPalette::Disabled;
-      const QColor color = active
-                               ? QColor(Qt::white)
-                               : menu->palette().color(group, QPalette::WindowText);
+      const QColor color =
+          active ? QColor(Qt::white)
+                 : menu->palette().color(group, QPalette::WindowText);
       action->setIcon(tintIcon(originalIcon, color, QSize(16, 16)));
     }
   }
