@@ -100,7 +100,10 @@ class TestVideoViewController : public QObject {
 
         auto restored =
             std::make_unique<VideoController>(registry.get(), views.get(), layers.get());
+        QSignalSpy restoredIndex(restored.get(), &VideoController::restoredSnapshotIndexChanged);
         restored->restorePlayerState(restoredState);
+        QCOMPARE(restoredIndex.count(), 1);
+        QCOMPARE(restoredIndex.first().first().toInt(), 2);
         QCOMPARE(restored->getCurrentSnapshotId(), lastSnapshot->id);
         const auto restoredPlayerLayerIds = restored->playerLayerIds();
         QCOMPARE(restoredPlayerLayerIds.size(), 1);
@@ -110,6 +113,34 @@ class TestVideoViewController : public QObject {
         QVERIFY(!restoredPlayerLayer->getSettings()->isVisible());
         QCOMPARE(restoredPlayerLayer->getSettings()->colorByField(), QString("RestoredField"));
     }
+
+    void testRestoreRequestsReferenceAndCurrentData() {
+        auto experiment = std::make_shared<Experiment>("Experiment");
+        auto first = std::make_shared<Snapshot>("First", 1.0);
+        auto second = std::make_shared<Snapshot>("Second", 2.0);
+        auto firstNode = std::make_shared<DataNode>(nullptr, "First");
+        auto secondNode = std::make_shared<DataNode>(nullptr, "Second");
+        first->addComponent(firstNode);
+        second->addComponent(secondNode);
+        experiment->addSnapshot(first);
+        experiment->addSnapshot(second);
+        registry->registerExperiment(experiment);
+
+        GViS::Session::VideoPlayerDTO state;
+        state.experimentId = experiment->id;
+        state.referenceSnapshotId = first->id;
+        state.currentSnapshotId = second->id;
+        QSignalSpy requests(video.get(), &VideoController::requestNodeLoad);
+        QSignalSpy index(video.get(), &VideoController::restoredSnapshotIndexChanged);
+        video->restorePlayerState(state);
+        QCOMPARE(index.count(), 1);
+        QCOMPARE(index.first().first().toInt(), 2);
+        QCOMPARE(requests.count(), 2);
+        QCOMPARE(requests.at(0).first().toUuid(), firstNode->id);
+        QCOMPARE(requests.at(1).first().toUuid(), secondNode->id);
+        QCOMPARE(video->getCurrentSnapshotId(), second->id);
+    }
+
 
     void testSnapshotSelectionAndPrefetch() {
         auto experiment = std::make_shared<Experiment>("Experiment");

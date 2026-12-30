@@ -67,7 +67,7 @@ class ImportController : public QObject {
 
     // Временный API до выделения ProjectRestoreWorkflow.
     void prepareNodesForRestoration(const QMap<QString, Session::DataNodeState>& restoringNodes);
-    void loadRestoredNodes();
+    void loadRestoredNodes(const QList<QUuid>& nodeIds);
 
     std::expected<Physics::PhysicalUnitsProfile, IO::ReadStatus>
     importIniFile(const QString& filePath);

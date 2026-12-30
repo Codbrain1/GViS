@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "Common/Structures/ObjectRegistryStructures.h"
+#include "Core/FileSchemeRegistry/FileSchemeRegistry.h"
 #include "Core/LayerManager/LayerManager.h"
 #include "Core/ObjectRegistry/ObjectRegistry.h"
 #include "Core/SessionManager/SessionManager.h"
@@ -27,9 +28,32 @@ class TestSessionManager : public QObject {
         m_registry       = std::make_unique<ObjectRegistry>();
         m_layerManager   = std::make_unique<LayerManager>();
         m_viewManager    = std::make_unique<ViewManager>();
+        m_fileSchemeRegistry = std::make_unique<FileSchemeRegistry>();
+        GViS::IO::ColumnScheme scheme;
+        scheme.delimiter = ",";
+        m_fileSchemeRegistry->registerReadScheme(scheme, "test scheme");
         m_sessionManager = std::make_unique<SessionManager>(m_registry.get(),
                                                             m_layerManager.get(),
-                                                            m_viewManager.get());
+                                                            m_viewManager.get(),
+                                                            m_fileSchemeRegistry.get());
+    }
+
+    void testRestoringProjectDoesNotDuplicatePresets() {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString path = directory.filePath("presets.json");
+        m_fileSchemeRegistry->registerStandartPresets();
+        const auto expected = m_fileSchemeRegistry->allReadSchemes();
+        const auto presetCount = GViS::IO::ReadSchemePresets::getStandardPresets().size();
+        QCOMPARE(expected.size(), presetCount + 1);
+
+        QVERIFY(m_sessionManager->saveProject(path, ProjectFormat::Json));
+        for (int i = 0; i < 2; ++i) {
+            QVERIFY(m_sessionManager->loadProject(path));
+            QCOMPARE(m_fileSchemeRegistry->allReadSchemes(), expected);
+        }
+        m_fileSchemeRegistry->registerStandartPresets();
+        QCOMPARE(m_fileSchemeRegistry->allReadSchemes(), expected);
     }
 
     void testSaveAndLoadProjectDTO() {
@@ -66,6 +90,12 @@ class TestSessionManager : public QObject {
         QCOMPARE(m_registry->getAllExperiments().size(), 1);
         QCOMPARE(m_registry->getAllSnapshots().size(), 1);
         QCOMPARE(m_registry->getAllNodes().size(), 1);
+        QCOMPARE(m_fileSchemeRegistry->allReadSchemes().size(), 1);
+        QCOMPARE(m_fileSchemeRegistry->allReadSchemes().front().name, QString("test scheme"));
+        const auto restoredSchemes = m_fileSchemeRegistry->allReadSchemes();
+        const auto& restoredScheme = restoredSchemes.front().scheme;
+        QVERIFY(std::holds_alternative<GViS::IO::ColumnScheme>(restoredScheme));
+        QCOMPARE(std::get<GViS::IO::ColumnScheme>(restoredScheme).delimiter, QString(","));
 
         const auto restoredExperiment = m_registry->getAllExperiments().first();
         QCOMPARE(restoredExperiment->id, experiment->id);
@@ -150,7 +180,7 @@ class TestSessionManager : public QObject {
 
     void testSaveProjectWithoutViewOrLayerManager() {
         ObjectRegistry registry;
-        SessionManager manager(&registry, nullptr, nullptr);
+        SessionManager manager(&registry, nullptr, nullptr, nullptr);
         QTemporaryDir  directory;
         QVERIFY(directory.isValid());
 
@@ -258,6 +288,7 @@ class TestSessionManager : public QObject {
     std::unique_ptr<ObjectRegistry> m_registry;
     std::unique_ptr<LayerManager>   m_layerManager;
     std::unique_ptr<ViewManager>    m_viewManager;
+    std::unique_ptr<FileSchemeRegistry> m_fileSchemeRegistry;
     std::unique_ptr<SessionManager> m_sessionManager;
 };
 

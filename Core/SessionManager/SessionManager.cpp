@@ -2,6 +2,7 @@
 #include "Common/Structures/SessionStructures.h"
 #include "Core/LayerManager/LayerManagerSerializer.h"
 #include "Core/ObjectRegistry/ObjectRegistrySerializer.h"
+#include "Core/FileSchemeRegistry/FileSchemeRegistrySerializer.h"
 #include "Core/ViewManager/ViewManager.h"
 #include "Core/ViewManager/ViewManagerSerializer.h"
 #include "Visualize/ColorMapManager/ColorMapManagerSerializer.h"
@@ -76,11 +77,13 @@ std::optional<GViS::Visualize::ColorMap> colorMapFromJson(const QJsonObject& jso
 SessionManager::SessionManager(GViS::Core::ObjectRegistry* registry,
                                GViS::Core::LayerManager*   layerManager,
                                GViS::Core::ViewManager*    viewManager,
+                               GViS::Core::FileSchemeRegistry* fileSchemeRegistry,
                                QObject*                    parent)
     : QObject(parent),
       m_registry(registry),
       m_layerManager(layerManager),
-      m_viewManager(viewManager) {
+      m_viewManager(viewManager),
+      m_fileSchemeRegistry(fileSchemeRegistry) {
     // ВАЖНО: Инициализируем хранилище, иначе будет краш!
     m_storage_session = std::make_unique<GViS::Session::SessionStorage>();
 }
@@ -194,6 +197,7 @@ bool SessionManager::loadProject(const QString& filePath) {
     static const QStringList requiredFields = {QStringLiteral("objregDTO"),
                                                QStringLiteral("viewmanDTO"),
                                                QStringLiteral("layermanDTO"),
+                                               QStringLiteral("fileSchemeRegistryDTO"),
                                                QStringLiteral("colormapmanDTO")};
     for (const auto& field : requiredFields) {
         if (!map->contains(field)) {
@@ -239,6 +243,9 @@ GViS::Session::ProjectDTO SessionManager::createProjectDTO() const {
         if (const auto viewDto = ViewManagerSerializer::toDTO(m_viewManager))
             dto.viewmanDTO = *viewDto;
     }
+    if (m_fileSchemeRegistry) {
+        dto.fileSchemeRegistryDTO = Session::FileSchemeRegistrySerializer::toDTO(m_fileSchemeRegistry);
+    }
     dto.colormapmanDTO = GViS::Visualize::ColorMapManagerSerializer::toDTO();
 
     return dto;
@@ -267,6 +274,9 @@ bool SessionManager::fromProjectDTO(const GViS::Session::ProjectDTO& dto) {
 
     bool is_succses = ObjectRegistrySerializer::fromDTO(dto.objregDTO, m_registry);
     is_succses      = is_succses && ViewManagerSerializer::fromDTO(dto.viewmanDTO, m_viewManager);
+    if (m_fileSchemeRegistry)
+        is_succses = is_succses && Session::FileSchemeRegistrySerializer().fromDTO(
+                                      dto.fileSchemeRegistryDTO, m_fileSchemeRegistry);
     GViS::Visualize::ColorMapManagerSerializer::fromDTO(dto.colormapmanDTO);
 
     LayerManagerSerializer::NodeResolver nodeRes =

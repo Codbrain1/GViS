@@ -33,10 +33,11 @@ AppCore::AppCore(QObject* parent) : QObject(parent) {
     m_dataManager        = std::make_unique<DataManager>(m_taskManager.get());
     m_viewManager        = std::make_unique<ViewManager>();
     m_layerManager       = std::make_unique<LayerManager>();
+    m_fileSchemeRegistry = std::make_unique<FileSchemeRegistry>();
     m_sessionManager     = std::make_unique<SessionManager>(m_objectRegistry.get(),
                                                             m_layerManager.get(),
-                                                            m_viewManager.get());
-    m_fileSchemeRegistry = std::make_unique<FileSchemeRegistry>();
+                                                            m_viewManager.get(),
+                                                            m_fileSchemeRegistry.get());
 
     // 2. Инициализация контроллеров (Внедрение зависимостей)
     m_viewController = std::make_unique<Controllers::ViewController>(m_viewManager.get(),
@@ -59,7 +60,8 @@ AppCore::AppCore(QObject* parent) : QObject(parent) {
         std::make_unique<Controllers::ProjectController>(m_sessionManager.get(),
                                                          m_objectRegistry.get(),
                                                          m_dataManager.get(),
-                                                         m_importController.get());
+                                                         m_importController.get(),
+                                                         m_layerManager.get());
 
     m_videoController = std::make_unique<Controllers::VideoController>(m_objectRegistry.get(),
                                                                        m_viewManager.get(),

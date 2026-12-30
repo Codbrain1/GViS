@@ -31,11 +31,12 @@ class TestProjectController : public QObject {
         schemes->registerStandartPresets();
         controller = std::make_unique<ImportController>(data.get(), registry.get(), schemes.get());
         controller->initialize();
-        session = std::make_unique<SessionManager>(registry.get(), layers.get(), views.get());
+        session = std::make_unique<SessionManager>(registry.get(), layers.get(), views.get(), nullptr);
         project = std::make_unique<ProjectController>(session.get(),
                                                       registry.get(),
                                                       data.get(),
-                                                      controller.get());
+                                                      controller.get(),
+                                                      layers.get());
         project->initialize();
     }
 

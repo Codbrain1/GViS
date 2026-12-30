@@ -280,7 +280,36 @@ void VideoController::restorePlayerState(const Session::VideoPlayerDTO& state) {
         return;
     }
 
+    const auto currentIndex = std::find_if(
+        m_timeSliderSnapshots.cbegin(), m_timeSliderSnapshots.cend(),
+        [this](const SnapshotToTimestamp& snapshot) {
+            return snapshot.targetSnapshot == m_currentVisualizeSnapshotId;
+        });
+    if (currentIndex == m_timeSliderSnapshots.cend()) {
+        qCWarning(LogCore) << "VideoController: restored snapshot not found in experiment:"
+                           << m_currentVisualizeSnapshotId;
+        m_restorePending = false;
+        m_restoredPlayerLayers.clear();
+        return;
+    }
+
     emit snapshotsListSizeChanged(static_cast<int>(m_timeSliderSnapshots.size()));
+    emit restoredSnapshotIndexChanged(
+        static_cast<int>(std::distance(m_timeSliderSnapshots.cbegin(), currentIndex)) + 1);
+    const auto reference = m_objectRegistry->getSnapshot(m_referenceSnapshotId);
+    if (reference) {
+        for (const auto& node : reference->components) {
+            if (node && !node->isLoaded())
+                emit requestNodeLoad(node->id);
+        }
+    }
+    const auto current = m_objectRegistry->getSnapshot(m_currentVisualizeSnapshotId);
+    if (current) {
+        for (const auto& node : current->components) {
+            if (node && !node->isLoaded())
+                emit requestNodeLoad(node->id);
+        }
+    }
     restorePlayerLayersWhenReady();
 }
 

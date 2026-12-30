@@ -123,7 +123,13 @@ void LayerController::onNodeDataUpdated(const QUuid& nodeId) {
             m_viewManager->setActiveExperiment(experiment->profile);
     }
 
-    m_layerManager->updateNodeMasterSettings(nodeId);
+    const auto node = m_objectRegistry ? m_objectRegistry->getNode(nodeId) : nullptr;
+    for (const auto& layer : m_layerManager->getLayersForNode(nodeId)) {
+        if (layer && node) {
+            layer->setData(node);
+            layer->update();
+        }
+    }
     emit sceneUpdateRequested();
 }
 

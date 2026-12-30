@@ -51,6 +51,7 @@ class VideoController : public QObject {
 
   signals:
     void snapshotsListSizeChanged(const int size);
+    void restoredSnapshotIndexChanged(int index);
     void requestNodeLoad(const QUuid& id);
     void changedEtalonLayer(const QList<QUuid>& layers);
 

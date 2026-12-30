@@ -8,6 +8,7 @@ namespace GViS::Core {
 class SessionManager;
 class ObjectRegistry;
 class DataManager;
+class LayerManager;
 } // namespace GViS::Core
 
 namespace GViS::Core::Controllers {
@@ -25,6 +26,7 @@ class ProjectController : public QObject {
                                Core::ObjectRegistry* objectRegistry,
                                Core::DataManager*    dataManager,
                                ImportController*     importController,
+                               Core::LayerManager*    layerManager,
                                QObject*              parent = nullptr);
 
     void initialize();
@@ -53,6 +55,7 @@ class ProjectController : public QObject {
     Core::ObjectRegistry* m_objectRegistry;
     Core::DataManager*    m_dataManager;
     ImportController*     m_importController; // Временный API восстановления до выделения workflow
+    Core::LayerManager*   m_layerManager;
 
     [[deprecated]]
     Session::CurrentSession m_sessionState;

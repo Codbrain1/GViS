@@ -209,9 +209,9 @@ class TestBINReaderRead : public QObject {
         ColumnScheme scheme;
         scheme.isInterleaved = interleaved;
         scheme.columnsPolicy.append(
-            {coordinateType, -1, 3, true, "Coordinates"});
+            {coordinateType, 3, true, "Coordinates"});
         scheme.columnsPolicy.append(
-            {attributeType, -1, 1, false, "TestAttribute"});
+            {attributeType, 1, false, "TestAttribute"});
         return scheme;
     }
 

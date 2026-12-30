@@ -2,6 +2,7 @@
 #include <QtTest>
 
 #include "Core/FileSchemeRegistry/FileSchemeRegistry.h"
+#include "Core/FileSchemeRegistry/FileSchemeRegistrySerializer.h"
 
 Q_DECLARE_METATYPE(GViS::IO::PresetKey)
 
@@ -18,7 +19,7 @@ class TestFileSchemeRegistry : public QObject {
         scheme.headerOffsetBytes = 16;
         scheme.isInterleaved     = true;
         scheme.columnsPolicy.append(
-            {IO::FieldType::Float64, -1, 1, false, "density"});
+            {IO::FieldType::Float64, 1, false, "density"});
         return scheme;
     }
 
@@ -138,6 +139,24 @@ class TestFileSchemeRegistry : public QObject {
         QVERIFY(!registry.getReadScheme(readId).has_value());
         QVERIFY(!registry.getWriteScheme(writeId).has_value());
         QVERIFY(!registry.findUserOverrideFor(key).has_value());
+    }
+
+    void serializesAndRestoresSchemesWithoutChangingIds() {
+        FileSchemeRegistry source;
+        const IO::ColumnScheme scheme = customScheme();
+        const QUuid readId = source.registerReadScheme(scheme, "read");
+        const QUuid writeId = source.registerWriteScheme(scheme, "write");
+
+        const auto dto = GViS::Session::FileSchemeRegistrySerializer::toDTO(&source);
+
+        FileSchemeRegistry restored;
+        GViS::Session::FileSchemeRegistrySerializer serializer;
+        QVERIFY(serializer.fromDTO(dto, &restored));
+
+        QCOMPARE(restored.allReadSchemes(), source.allReadSchemes());
+        QCOMPARE(restored.allWriteSchemes(), source.allWriteSchemes());
+        QCOMPARE(restored.allReadSchemes().front().id, readId);
+        QCOMPARE(restored.allWriteSchemes().front().id, writeId);
     }
 };
 

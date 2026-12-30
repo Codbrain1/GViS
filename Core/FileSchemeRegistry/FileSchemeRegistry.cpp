@@ -29,8 +29,7 @@ QUuid FileSchemeRegistry::registerReadScheme(const IO::ReadScheme& scheme, const
     schemeui.isBuiltIn = false;
     schemeui.name      = name;
 
-    m_readSchemes.insert(id, schemeui);
-    emit readSchemeAdded(id, name);
+    registerReadScheme(schemeui);
     return id;
 }
 
@@ -42,9 +41,26 @@ QUuid FileSchemeRegistry::registerWriteScheme(const IO::WriteScheme& scheme, con
     schemeui.isBuiltIn = false;
     schemeui.name      = name;
 
-    m_writeSchemes.insert(id, schemeui);
-    emit writeSchemeAdded(id, name);
+    registerWriteScheme(IO::WriteSchemeUI{id, name, false, scheme});
     return id;
+}
+
+bool FileSchemeRegistry::registerReadScheme(const IO::ReadSchemeUI& scheme) {
+    if (scheme.id.isNull() || m_readSchemes.contains(scheme.id))
+        return false;
+
+    m_readSchemes.insert(scheme.id, scheme);
+    emit readSchemeAdded(scheme.id, scheme.name);
+    return true;
+}
+
+bool FileSchemeRegistry::registerWriteScheme(const IO::WriteSchemeUI& scheme) {
+    if (scheme.id.isNull() || m_writeSchemes.contains(scheme.id))
+        return false;
+
+    m_writeSchemes.insert(scheme.id, scheme);
+    emit writeSchemeAdded(scheme.id, scheme.name);
+    return true;
 }
 
 std::optional<IO::ReadScheme> FileSchemeRegistry::getReadScheme(const QUuid& id) {

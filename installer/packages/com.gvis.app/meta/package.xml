@@ -3,8 +3,8 @@
     <DisplayName>GViS Visualization Tool</DisplayName>
     <Description>Визуализатор астрофизических данных</Description>
     <Name>com.gvis.app</Name>
-    <Version>1.4.1</Version>
-    <ReleaseDate>2026-12-28</ReleaseDate>
+    <Version>1.5.0</Version>
+    <ReleaseDate>2026-12-30</ReleaseDate>
     <Default>true</Default>
     <Essential>false</Essential>
     <Script>installscript.qs</Script>

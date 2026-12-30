@@ -162,6 +162,7 @@ class FileSchemeRegistryDTO {
     int                    version = 1;
     QList<IO::ReadSchemeUI>  readSchemes;
     QList<IO::WriteSchemeUI> writeSchemes;
+    bool operator==(const FileSchemeRegistryDTO&) const = default;
 };
 
 class ColorMapManagerDTO {
@@ -209,6 +210,7 @@ class ProjectDTO {
     Q_PROPERTY(GViS::Session::ObjectRegistryDTO objregDTO MEMBER objregDTO)
     Q_PROPERTY(GViS::Session::ViewManagerDTO viewmanDTO MEMBER viewmanDTO)
     Q_PROPERTY(GViS::Session::LayerManagerDTO layermanDTO MEMBER layermanDTO)
+    Q_PROPERTY(GViS::Session::FileSchemeRegistryDTO fileSchemeRegistryDTO MEMBER fileSchemeRegistryDTO)
     Q_PROPERTY(GViS::Session::ColorMapManagerDTO colormapmanDTO MEMBER colormapmanDTO)
     Q_PROPERTY(GViS::Session::VideoPlayerDTO videoPlayerDTO MEMBER videoPlayerDTO)
 
@@ -222,6 +224,7 @@ class ProjectDTO {
     ObjectRegistryDTO  objregDTO;
     ViewManagerDTO     viewmanDTO;
     LayerManagerDTO    layermanDTO;
+    FileSchemeRegistryDTO fileSchemeRegistryDTO;
     ColorMapManagerDTO colormapmanDTO;
     VideoPlayerDTO     videoPlayerDTO;
 };

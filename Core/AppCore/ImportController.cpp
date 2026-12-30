@@ -141,11 +141,12 @@ void ImportController::prepareNodesForRestoration(
     m_restoringNodes = restoringNodes;
 }
 
-void ImportController::loadRestoredNodes() {
+void ImportController::loadRestoredNodes(const QList<QUuid>& nodeIds) {
     if (!m_objectRegistry)
         return;
 
-    for (const auto& node : m_objectRegistry->getAllNodes()) {
+    for (const auto& id : nodeIds) {
+        const auto node = m_objectRegistry->getNode(id);
         if (!node || node->path.isEmpty())
             continue;
 

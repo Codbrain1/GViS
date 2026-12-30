@@ -16,6 +16,8 @@ class FileSchemeRegistry : public QObject {
 
     QUuid registerReadScheme(const IO::ReadScheme& scheme, const QString& name = {});
     QUuid registerWriteScheme(const IO::WriteScheme& scheme, const QString& name = {});
+    bool  registerReadScheme(const IO::ReadSchemeUI& scheme);
+    bool  registerWriteScheme(const IO::WriteSchemeUI& scheme);
     std::optional<IO::ReadScheme>  getReadScheme(const QUuid& id);
     std::optional<IO::WriteScheme> getWriteScheme(const QUuid& id);
     void                           removeReadScheme(const QUuid& id);

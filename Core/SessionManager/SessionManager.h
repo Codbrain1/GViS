@@ -11,12 +11,15 @@
 
 namespace GViS::Core {
 
+class FileSchemeRegistry;
+
 class SessionManager : public QObject { // Исправлена опечатка в имени
     Q_OBJECT
   public:
     explicit SessionManager(GViS::Core::ObjectRegistry* registry,
                             GViS::Core::LayerManager*   layerManager,
                             GViS::Core::ViewManager*    viewManager,
+                            GViS::Core::FileSchemeRegistry* fileSchemeRegistry,
                             QObject*                    parent = nullptr);
     // Сохранение и загрузка проекта
     bool saveProject(const QString& filePath, GViS::Session::ProjectFormat format);
@@ -41,6 +44,7 @@ class SessionManager : public QObject { // Исправлена опечатка
     GViS::Core::ObjectRegistry*              m_registry;
     GViS::Core::LayerManager*                m_layerManager;
     GViS::Core::ViewManager*                 m_viewManager;
+    GViS::Core::FileSchemeRegistry*          m_fileSchemeRegistry = nullptr;
     std::function<Session::VideoPlayerDTO()> m_saveVideoPlayerState;
     std::function<QList<QUuid>()>            m_playerLayerIds;
     std::function<void(const Session::VideoPlayerDTO&)> m_restoreVideoPlayerState;

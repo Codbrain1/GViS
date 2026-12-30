@@ -14,6 +14,7 @@ target_link_libraries(SessionManager PUBLIC
             GViS::CoreObjectRegistry
             GViS::CoreLayerManager
             GViS::CoreViewManager
+            FileSchemeRegistry
             GViS::Session
             GViS::Visualize
             GViS::Common

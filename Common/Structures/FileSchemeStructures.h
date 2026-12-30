@@ -13,13 +13,11 @@ struct ColumnMapping {
 
     Q_PROPERTY(QString name MEMBER name)
     Q_PROPERTY(GViS::IO::FieldType dataType MEMBER dataType)
-    Q_PROPERTY(int attributeRole MEMBER attributeRole)
     Q_PROPERTY(int numberOfComponents MEMBER numberOfComponents)
     Q_PROPERTY(bool isCoordinate MEMBER isCoordinate)
 
   public:
     FieldType dataType = FieldType::Float64;
-    int       attributeRole = -1;
     int     numberOfComponents;
     bool    isCoordinate; // 0 для X, 1 для Y, 2 для Z, и -1 если не координата
     QString name;         // название столбца (например density)
@@ -74,3 +72,4 @@ struct PresetKey {
 Q_DECLARE_METATYPE(GViS::IO::ColumnMapping)
 Q_DECLARE_METATYPE(GViS::IO::ColumnScheme)
 Q_DECLARE_METATYPE(GViS::IO::DefaultScheme)
+Q_DECLARE_METATYPE(GViS::IO::ReadScheme)

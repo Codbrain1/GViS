@@ -1,6 +1,9 @@
 #include "ProjectController.h"
 #include "Common/Logger/Logger.h"
 #include "Core/DataManager/DataManager.h"
+#include "Core/LayerManager/LayerManager.h"
+#include "Visualize/Layers/Layer.h"
+#include <QSet>
 #include "Core/ObjectRegistry/ObjectRegistry.h"
 #include "Core/SessionManager/SessionManager.h"
 #include <QFileInfo>
@@ -14,12 +17,14 @@ ProjectController::ProjectController(Core::SessionManager* sessionManager,
                                      Core::ObjectRegistry* objectRegistry,
                                      Core::DataManager*    dataManager,
                                      ImportController*     importController,
+                                     Core::LayerManager*   layerManager,
                                      QObject*              parent)
     : QObject(parent),
       m_sessionManager(sessionManager),
       m_objectRegistry(objectRegistry),
       m_dataManager(dataManager),
-      m_importController(importController) {
+      m_importController(importController),
+      m_layerManager(layerManager) {
 }
 
 void ProjectController::initialize() {
@@ -83,7 +88,16 @@ void ProjectController::openProject(const QString& projectPath) {
     // ObjectRegistry and LayerManager now contain the restored lightweight
     // metadata. Load the corresponding files asynchronously so layers become
     // renderable without requiring manual selection in the tree.
-    m_importController->loadRestoredNodes();
+    QSet<QUuid> nodesToLoad;
+    for (const auto& layer : m_layerManager->getAllLayers()) {
+        if (layer)
+            nodesToLoad.insert(layer->dataNodeId());
+    }
+    for (const auto& node : m_objectRegistry->getAllNodes()) {
+        if (node && !m_objectRegistry->getExperimentForNode(node->id))
+            nodesToLoad.insert(node->id);
+    }
+    m_importController->loadRestoredNodes(nodesToLoad.values());
 
     m_sessionState.projectName     = QFileInfo(projectPath).baseName();
     m_sessionState.projectFilePath = projectPath;

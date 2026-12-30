@@ -46,7 +46,7 @@ class TestBINReaderFailures : public QObject {
     void rejectsSeveralCoordinateColumns() {
         auto scheme = std::get<ColumnScheme>(validScheme());
         scheme.columnsPolicy.append(
-            {FieldType::Float32, -1, 3, true, "Coordinates2"});
+            {FieldType::Float32, 3, true, "Coordinates2"});
         verifyRejected(makeFile("two-coords.bin", 1, true), scheme);
     }
 
@@ -131,15 +131,15 @@ class TestBINReaderFailures : public QObject {
         ColumnScheme scheme;
         scheme.isInterleaved = true;
         scheme.columnsPolicy.append(
-            {FieldType::Float64, -1, 3, true, "Coordinates"});
+            {FieldType::Float64, 3, true, "Coordinates"});
         scheme.columnsPolicy.append(
-            {FieldType::Float64, -1, 1, false, "Value"});
+            {FieldType::Float64, 1, false, "Value"});
         return scheme;
     }
 
     static ReadScheme schemeWithoutCoordinates() {
         ColumnScheme scheme;
-        scheme.columnsPolicy.append({FieldType::Float64, -1, 1, false, "Value"});
+        scheme.columnsPolicy.append({FieldType::Float64, 1, false, "Value"});
         return scheme;
     }
 
@@ -147,8 +147,8 @@ class TestBINReaderFailures : public QObject {
         ColumnScheme scheme;
         scheme.isInterleaved = interleaved;
         scheme.columnsPolicy.append(
-            {FieldType::Float64, -1, 3, true, "Coordinates"});
-        scheme.columnsPolicy.append({type, -1, 1, false, "Value"});
+            {FieldType::Float64, 3, true, "Coordinates"});
+        scheme.columnsPolicy.append({type, 1, false, "Value"});
         return scheme;
     }
 

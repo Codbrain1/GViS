@@ -39,6 +39,11 @@ QVariant serializeValue(const QVariant& value, const QMetaProperty& prop) {
 
     QMetaType mt(value.userType());
 
+    if (prop.isValid() && prop.name() == QByteArrayLiteral("scheme") &&
+        mt == QMetaType::fromType<IO::ReadScheme>()) {
+        return readSchemeToVariant(value.value<IO::ReadScheme>());
+    }
+
     if (mt.id() == QMetaType::QString || mt.id() == QMetaType::QByteArray) {
         return value;
     }
@@ -120,6 +125,13 @@ QVariantMap serializeGadget(const QVariant& gadgetValue) {
 // Метод не обрабатывает вложенные указатели в QObject и Gadget, а также не выделяет память,
 QVariant deserializeValue(int targetTypeId, const QVariant& flatValue, const QMetaProperty& prop) {
     QMetaType targetType(targetTypeId);
+
+    if (targetType == QMetaType::fromType<IO::ReadScheme>()) {
+        if (!flatValue.isValid() || flatValue.isNull())
+            return QVariant::fromValue(IO::ReadScheme{});
+        if (flatValue.canConvert<QVariantMap>())
+            return QVariant::fromValue(variantToReadScheme(flatValue.toMap()));
+    }
 
     if (!flatValue.isValid() || flatValue.isNull()) {
         qDebug() << prop.name() << ": is invalid or null";

@@ -6,6 +6,7 @@
 #include "QAbstractItemView"
 #include "ui_TimeLineWidget.h"
 #include <QFontMetrics>
+#include <QSignalBlocker>
 #include <qloggingcategory.h>
 #include <qtoolbutton.h>
 
@@ -58,6 +59,14 @@ TimeLineWidget::TimeLineWidget(Core::AppCore* app, QWidget* parent)
             &GViS::Core::Controllers::VideoController::snapshotsListSizeChanged,
             this,
             &TimeLineWidget::handleSnapshotsListChangeSize);
+    connect(m_app->videoController(),
+            &GViS::Core::Controllers::VideoController::restoredSnapshotIndexChanged,
+            this,
+            [this](int index) {
+                const QSignalBlocker blocker(ui->TimeSlider);
+                ui->TimeSlider->setValue(index);
+                setTextTimeLabelTextInternal();
+            });
     connect(this,
             &TimeLineWidget::currentTimeStampValueChanged,
             m_app->videoController(),
@@ -112,6 +121,7 @@ void TimeLineWidget::handleTimeSliderChangeValue(int value) {
 
 // =========== Изменение диапазона слайдера ===========
 void TimeLineWidget::handleSnapshotsListChangeSize(int size) {
+    const QSignalBlocker blocker(ui->TimeSlider);
     if (size < 0) {
         ui->TimeSlider->setEnabled(false);
         ui->TimeSlider->setRange(0, 0);
