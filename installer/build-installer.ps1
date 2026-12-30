@@ -12,8 +12,14 @@ $packageData = Join-Path $PSScriptRoot "packages\com.gvis.app\data"
 $configDir = Join-Path $PSScriptRoot "config"
 $configFile = Join-Path $configDir "config.xml"
 $packagesDir = Join-Path $PSScriptRoot "packages"
+$launcherSource = Join-Path $PSScriptRoot "launcher\main.cpp"
+$launcherDirectory = Join-Path $PSScriptRoot ".launcher-build"
+$repositoryDirectory = Join-Path $PSScriptRoot ".repository-build"
+$repositoryBundle = Join-Path $PSScriptRoot ".repository.bundle"
+$coreInstaller = Join-Path $PSScriptRoot ".GViS-Setup-core.exe"
 $cmakeCommand = (Get-Command cmake -ErrorAction SilentlyContinue).Source
 $lreleaseCommand = (Get-Command lrelease -ErrorAction SilentlyContinue).Source
+$repositoryGenerator = $null
 
 if ([string]::IsNullOrWhiteSpace($cmakeCommand)) {
     $cacheFile = Join-Path $BuildDir "CMakeCache.txt"
@@ -92,9 +98,98 @@ if ([string]::IsNullOrWhiteSpace($BinaryCreator) -or -not (Test-Path -LiteralPat
     throw "binarycreator.exe not found. Set IFW_BINARYCREATOR to its full path."
 }
 
-& $BinaryCreator -c $configFile -p $packagesDir $OutputFile
+& $BinaryCreator -c $configFile -p $packagesDir $coreInstaller
 if ($LASTEXITCODE -ne 0) {
     throw "Qt IFW binary creation failed with exit code $LASTEXITCODE"
 }
+
+$ifwBinDirectory = Split-Path -Parent $BinaryCreator
+$repositoryGenerator = Join-Path $ifwBinDirectory "repogen.exe"
+$launcherCompiler = Join-Path $PSScriptRoot "..\Qt\Tools\llvm-mingw1706_64\bin\clang++.exe"
+if (-not (Test-Path -LiteralPath $launcherCompiler)) {
+    $launcherCompiler = "C:\Qt\Tools\llvm-mingw1706_64\bin\clang++.exe"
+}
+if (-not (Test-Path -LiteralPath $launcherCompiler)) {
+    $launcherCompiler = "C:\Qt\Tools\mingw1310_64\bin\g++.exe"
+}
+
+if (-not (Test-Path -LiteralPath $launcherSource)) {
+    throw "Launcher source was not found: $launcherSource"
+}
+if (-not (Test-Path -LiteralPath $repositoryGenerator)) {
+    throw "Qt IFW repogen.exe is required."
+}
+if (-not (Test-Path -LiteralPath $launcherCompiler)) {
+    throw "MinGW g++.exe was not found: $launcherCompiler"
+}
+
+foreach ($temporaryPath in @($launcherDirectory, $repositoryDirectory, $repositoryBundle,
+        $OutputFile)) {
+    if (Test-Path -LiteralPath $temporaryPath) {
+        Remove-Item -LiteralPath $temporaryPath -Recurse -Force
+    }
+}
+
+New-Item -ItemType Directory -Force -Path $repositoryDirectory | Out-Null
+& $repositoryGenerator -p $packagesDir $repositoryDirectory
+if ($LASTEXITCODE -ne 0) {
+    throw "Qt IFW repository generation failed with exit code $LASTEXITCODE"
+}
+
+$repositoryFiles = Get-ChildItem -LiteralPath $repositoryDirectory -Recurse -File
+$bundleStream = [System.IO.File]::Open($repositoryBundle, [System.IO.FileMode]::Create)
+$bundleWriter = New-Object System.IO.BinaryWriter($bundleStream)
+try {
+    $bundleWriter.Write([System.Text.Encoding]::ASCII.GetBytes("GVISREP1"))
+    $bundleWriter.Write([uint32]$repositoryFiles.Count)
+    foreach ($repositoryFile in $repositoryFiles) {
+        $relativePath = [System.IO.Path]::GetRelativePath($repositoryDirectory, $repositoryFile.FullName).Replace("\", "/")
+        $relativeBytes = [System.Text.Encoding]::UTF8.GetBytes($relativePath)
+        $bundleWriter.Write([uint32]$relativeBytes.Length)
+        $bundleWriter.Write([uint64]$repositoryFile.Length)
+        $bundleWriter.Write($relativeBytes)
+        $bundleWriter.Flush()
+        $fileStream = [System.IO.File]::OpenRead($repositoryFile.FullName)
+        try {
+            $fileStream.CopyTo($bundleStream)
+        } finally {
+            $fileStream.Dispose()
+        }
+    }
+} finally {
+    $bundleWriter.Dispose()
+}
+
+New-Item -ItemType Directory -Force -Path $launcherDirectory | Out-Null
+$launcherBinary = Join-Path $launcherDirectory "GViS-Setup-launcher.exe"
+& $launcherCompiler -std=c++17 -O2 -municode -mwindows -static -static-libgcc -static-libstdc++ `
+    $launcherSource -o $launcherBinary -lshell32 -luser32 -ladvapi32
+if ($LASTEXITCODE -ne 0) {
+    throw "GViS launcher compilation failed with exit code $LASTEXITCODE"
+}
+
+$installerBytes = [System.IO.File]::ReadAllBytes($coreInstaller)
+$repositoryBytes = [System.IO.File]::ReadAllBytes($repositoryBundle)
+$launcherBytes = [System.IO.File]::ReadAllBytes($launcherBinary)
+$installerOffset = [uint64]$launcherBytes.Length
+$repositoryOffset = $installerOffset + [uint64]$installerBytes.Length
+$footer = New-Object byte[] 40
+[System.Text.Encoding]::ASCII.GetBytes("GVISUPD1").CopyTo($footer, 0)
+[System.BitConverter]::GetBytes($installerOffset).CopyTo($footer, 8)
+[System.BitConverter]::GetBytes([uint64]$installerBytes.Length).CopyTo($footer, 16)
+[System.BitConverter]::GetBytes($repositoryOffset).CopyTo($footer, 24)
+[System.BitConverter]::GetBytes([uint64]$repositoryBytes.Length).CopyTo($footer, 32)
+
+$outputStream = [System.IO.File]::Open($OutputFile, [System.IO.FileMode]::Create)
+try {
+    $outputStream.Write($launcherBytes, 0, $launcherBytes.Length)
+    $outputStream.Write($installerBytes, 0, $installerBytes.Length)
+    $outputStream.Write($repositoryBytes, 0, $repositoryBytes.Length)
+    $outputStream.Write($footer, 0, $footer.Length)
+} finally {
+    $outputStream.Dispose()
+}
+
+Remove-Item -LiteralPath $launcherDirectory, $repositoryDirectory, $repositoryBundle, $coreInstaller -Recurse -Force
 
 Write-Host "Installer created: $OutputFile"
